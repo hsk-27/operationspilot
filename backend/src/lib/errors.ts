@@ -1,4 +1,4 @@
-export type ErrorCode =
+type ErrorCode =
   | 'VALIDATION_ERROR'
   | 'UNAUTHORIZED'
   | 'TOKEN_EXPIRED'

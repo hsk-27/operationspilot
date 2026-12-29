@@ -24,7 +24,7 @@ const DUMMY_PASSWORD_HASH = '$2b$12$eK9KpUROo99GXT9N/R8cAu7IQ9h51UfxAhvQSHP8/Gdd
 // WITHOUT handing out a duplicate token and WITHOUT falsely revoking the session.
 const REFRESH_RACE_GRACE_MS = 5_000;
 
-export interface PublicUser {
+interface PublicUser {
   id: string;
   email: string;
   name: string;
@@ -33,12 +33,12 @@ export interface PublicUser {
   updatedAt: Date;
 }
 
-export interface SessionMeta {
+interface SessionMeta {
   userAgent?: string;
   ipAddress?: string;
 }
 
-export interface IssuedAuthSession {
+interface IssuedAuthSession {
   user: PublicUser;
   accessToken: string;
   refreshToken: string;

@@ -24,8 +24,8 @@ const refreshPayloadSchema = z.object({
   typ: z.literal('refresh'),
 });
 
-export type AccessTokenPayload = z.infer<typeof accessPayloadSchema>;
-export type RefreshTokenPayload = z.infer<typeof refreshPayloadSchema>;
+type AccessTokenPayload = z.infer<typeof accessPayloadSchema>;
+type RefreshTokenPayload = z.infer<typeof refreshPayloadSchema>;
 
 export function signAccessToken(input: {
   userId: string;

@@ -125,7 +125,7 @@ async function withTimeoutAndRetry<T>(
   );
 }
 
-export interface AssistantTurnResult {
+interface AssistantTurnResult {
   text: string;
   functionCalls: FunctionCall[];
   modelContent: Content | undefined;

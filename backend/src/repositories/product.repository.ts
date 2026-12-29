@@ -3,7 +3,7 @@ import { prisma } from '../lib/prisma.js';
 
 export type DbClient = PrismaClient | Prisma.TransactionClient;
 
-export interface LockedProductRow {
+interface LockedProductRow {
   id: string;
   sku: string;
   name: string;

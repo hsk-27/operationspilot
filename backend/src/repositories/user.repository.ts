@@ -2,7 +2,7 @@ import type { Prisma, Role } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import type { DbClient } from './product.repository.js';
 
-export const publicUserSelect = {
+const publicUserSelect = {
   id: true,
   email: true,
   name: true,
@@ -11,7 +11,7 @@ export const publicUserSelect = {
   updatedAt: true,
 } as const;
 
-export interface LockedSessionRow {
+interface LockedSessionRow {
   id: string;
   userId: string;
   refreshTokenHash: string;

@@ -9,7 +9,7 @@ export const GENESIS_AUDIT_HASH = '0'.repeat(64);
 // Transaction-scoped advisory lock key serializing AuditLog sequence & hash-chain appends.
 const AUDIT_CHAIN_LOCK_KEY = 91827364501n;
 
-export interface AuditHashInput {
+interface AuditHashInput {
   sequenceNumber: bigint;
   id: string;
   createdAt: Date;

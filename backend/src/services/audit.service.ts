@@ -6,7 +6,7 @@ import {
 } from '../repositories/audit.repository.js';
 import type { ListAuditLogsQuery } from '../validators/audit.validator.js';
 
-export interface AuditChainVerificationResult {
+interface AuditChainVerificationResult {
   valid: boolean;
   totalEvents: number;
   headHash: string;

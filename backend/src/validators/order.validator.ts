@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { OrderStatus } from '@prisma/client';
 
-export const orderItemInputSchema = z.object({
+const orderItemInputSchema = z.object({
   productId: z.uuid('productId must be a valid UUID'),
   quantity: z.number().int().min(1, 'quantity must be at least 1').max(10_000),
 });

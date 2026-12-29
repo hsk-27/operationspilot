@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const extractedLineItemSchema = z.object({
+const extractedLineItemSchema = z.object({
   sku: z.string().trim().min(1, 'Line item SKU is required').max(64),
   qty: z.number().int().positive('Line item qty must be a positive integer').max(1_000_000),
   unitPrice: z.number().nonnegative('Line item unitPrice cannot be negative').max(100_000_000),
@@ -62,6 +62,5 @@ export const getRecentAuditLogsToolArgsSchema = z.object({
 });
 
 export type DocumentExtractionOutput = z.infer<typeof documentExtractionOutputSchema>;
-export type ExtractDocumentBody = z.infer<typeof extractDocumentBodySchema>;
 export type ListExtractionsQuery = z.infer<typeof listExtractionsQuerySchema>;
 export type OpsAssistantRequest = z.infer<typeof opsAssistantRequestSchema>;

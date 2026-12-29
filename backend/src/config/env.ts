@@ -179,4 +179,3 @@ export function parseEnv(source: NodeJS.ProcessEnv) {
 }
 
 export const env = parseEnv(process.env);
-export type Env = typeof env;

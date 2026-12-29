@@ -6,7 +6,7 @@ interface RateLimitBucket {
   hits: number[];
 }
 
-export interface RateLimitOptions {
+interface RateLimitOptions {
   windowMs: number;
   maxRequests: number;
   keyPrefix: string;

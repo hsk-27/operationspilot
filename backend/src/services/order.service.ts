@@ -29,7 +29,7 @@ function generateOrderNumber(): string {
   return `OP-${datePart}-${randomPart}`;
 }
 
-export interface CreateOrderResult {
+interface CreateOrderResult {
   statusCode: number;
   body: unknown;
   replayed: boolean;
