@@ -110,33 +110,22 @@ const envSchema = z
     }
 
     if (data.NODE_ENV === 'production') {
-      if (containsPlaceholder(data.JWT_ACCESS_SECRET)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['JWT_ACCESS_SECRET'],
-          message: 'JWT_ACCESS_SECRET cannot use a known development placeholder in production',
-        });
-      }
-      if (!hasSufficientEntropy(data.JWT_ACCESS_SECRET)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['JWT_ACCESS_SECRET'],
-          message: 'JWT_ACCESS_SECRET has insufficient character variety for production',
-        });
-      }
-      if (containsPlaceholder(data.JWT_REFRESH_SECRET)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['JWT_REFRESH_SECRET'],
-          message: 'JWT_REFRESH_SECRET cannot use a known development placeholder in production',
-        });
-      }
-      if (!hasSufficientEntropy(data.JWT_REFRESH_SECRET)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['JWT_REFRESH_SECRET'],
-          message: 'JWT_REFRESH_SECRET has insufficient character variety for production',
-        });
+      // Fail closed on placeholder or weak JWT secrets before the server accepts traffic.
+      for (const secretKey of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'] as const) {
+        if (containsPlaceholder(data[secretKey])) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [secretKey],
+            message: `${secretKey} cannot use a known development placeholder in production`,
+          });
+        }
+        if (!hasSufficientEntropy(data[secretKey])) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [secretKey],
+            message: `${secretKey} has insufficient character variety for production`,
+          });
+        }
       }
       if (containsPlaceholder(data.DATABASE_URL)) {
         ctx.addIssue({
