@@ -1,7 +1,16 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { ChevronDown, ChevronRight, RefreshCw, ShieldCheck } from 'lucide-react';
-import { API_BASE, ApiError, apiFetch, getAccessToken, tryRefreshAccessToken } from '../lib/api';
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+} from 'lucide-react';
+import { ApiError, apiFetch } from '../lib/api';
 import { formatCents, formatDateTime, formatDollars } from '../lib/format';
+import { useIsDesktop } from '../lib/useMediaQuery';
 import type {
   AuditChainVerificationResponse,
   AuditLogEntry,
@@ -25,7 +34,17 @@ const ACTION_OPTIONS = [
 
 const ENTITY_OPTIONS = ['', 'Order', 'Product', 'DocumentExtraction', 'User'];
 
+const ACTION_BADGE_TONE: Record<string, 'emerald' | 'blue' | 'amber' | 'teal' | 'red' | 'slate'> = {
+  ORDER_CREATED: 'emerald',
+  ORDER_STATUS_UPDATED: 'blue',
+  STOCK_ADJUSTED: 'amber',
+  PRODUCT_CREATED: 'blue',
+  DOCUMENT_EXTRACTED: 'teal',
+  REFRESH_TOKEN_REUSE_DETECTED: 'red',
+};
+
 export function AuditLogsPage() {
+  const isDesktop = useIsDesktop();
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [pagination, setPagination] = useState<Pagination | null>(null);
   const [loading, setLoading] = useState(true);
@@ -39,46 +58,42 @@ export function AuditLogsPage() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [verification, setVerification] = useState<AuditChainVerificationResponse | null>(null);
+  const [copiedHash, setCopiedHash] = useState<string | null>(null);
+
+  async function copyHash(id: string, value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedHash(id);
+      setTimeout(() => setCopiedHash((prev) => (prev === id ? null : prev)), 1500);
+    } catch {
+      // Clipboard API unavailable.
+    }
+  }
+
+  const logsReqSeq = useRef(0);
 
   async function handleVerifyChain() {
     setVerifying(true);
     setError(null);
     try {
-      const execute = async (token: string | null) =>
-        fetch(`${API_BASE}/api/audit-logs/verify`, {
-          credentials: 'include',
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        });
-
-      let res = await execute(getAccessToken());
-      if (res.status === 401) {
-        const refreshed = await tryRefreshAccessToken();
-        if (refreshed) {
-          res = await execute(refreshed);
-        }
-      }
-
-      if (res.status === 200 || res.status === 409) {
-        const body = (await res.json()) as AuditChainVerificationResponse;
-        setVerification(body);
-        return;
-      }
-
-      const errBody = (await res.json().catch(() => null)) as {
-        error?: { code?: string; message?: string };
-      } | null;
-      setError({
-        code: errBody?.error?.code,
-        message: errBody?.error?.message ?? 'Failed to verify audit chain.',
+      // Backend returns 200 for a valid chain and 409 JSON for a broken chain.
+      const body = await apiFetch<AuditChainVerificationResponse>('/api/audit-logs/verify', {
+        allowedStatuses: [409],
       });
-    } catch {
-      setError({ message: 'Failed to verify audit chain.' });
+      setVerification(body);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError({ code: err.code, message: err.message });
+      } else {
+        setError({ message: 'Failed to verify audit chain.' });
+      }
     } finally {
       setVerifying(false);
     }
   }
 
   const fetchLogs = useCallback(async () => {
+    const reqId = ++logsReqSeq.current;
     setLoading(true);
     setError(null);
     try {
@@ -91,16 +106,20 @@ export function AuditLogsPage() {
       if (actorFilter) params.set('actorEmail', actorFilter);
 
       const res = await apiFetch<AuditLogsListResponse>(`/api/audit-logs?${params.toString()}`);
+      if (reqId !== logsReqSeq.current) return;
       setLogs(res.items);
       setPagination(res.pagination);
     } catch (err) {
+      if (reqId !== logsReqSeq.current) return;
       if (err instanceof ApiError) {
         setError({ code: err.code, message: err.message });
       } else {
         setError({ message: 'Failed to load audit logs.' });
       }
     } finally {
-      setLoading(false);
+      if (reqId === logsReqSeq.current) {
+        setLoading(false);
+      }
     }
   }, [page, actionFilter, entityFilter, actorFilter]);
 
@@ -114,14 +133,8 @@ export function AuditLogsPage() {
     setActorFilter(actorInput.trim());
   }
 
-  function actionTone(action: string): 'emerald' | 'blue' | 'amber' | 'indigo' | 'red' | 'slate' {
-    if (action === 'ORDER_CREATED') return 'emerald';
-    if (action === 'ORDER_STATUS_UPDATED') return 'blue';
-    if (action === 'STOCK_ADJUSTED') return 'amber';
-    if (action === 'PRODUCT_CREATED') return 'blue';
-    if (action === 'DOCUMENT_EXTRACTED') return 'indigo';
-    if (action === 'REFRESH_TOKEN_REUSE_DETECTED') return 'red';
-    return 'slate';
+  function actionTone(action: string): 'emerald' | 'blue' | 'amber' | 'teal' | 'red' | 'slate' {
+    return ACTION_BADGE_TONE[action] ?? 'slate';
   }
 
   function summarizeMetadata(meta: Record<string, unknown>): string {
@@ -150,10 +163,10 @@ export function AuditLogsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Audit Log</h1>
-          <p className="mt-0.5 text-sm text-slate-600">
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">Audit Log</h1>
+          <p className="mt-1 text-sm text-ink-muted">
             Append-only, SHA-256 hash-chained log of orders, stock mutations, SKU creation, extractions, and security events.
           </p>
         </div>
@@ -162,55 +175,78 @@ export function AuditLogsPage() {
             type="button"
             disabled={verifying}
             onClick={() => void handleVerifyChain()}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md bg-accent px-4 text-xs font-semibold text-white shadow-[var(--shadow-panel)] transition-colors hover:bg-accent-hover disabled:opacity-60"
           >
-            <ShieldCheck className="h-3.5 w-3.5" />
+            <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5" />
             {verifying ? 'Verifying...' : 'Verify Hash Chain'}
           </button>
           <button
             type="button"
             onClick={() => void fetchLogs()}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3.5 text-xs font-semibold text-ink-secondary shadow-[var(--shadow-panel)] hover:bg-surface-hover hover:text-ink"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
+            <RefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
             Refresh
           </button>
         </div>
       </div>
 
+      {/* Chain Integrity Seal Banner */}
       {verification ? (
         <div
-          className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-2.5 text-xs ${
+          role="status"
+          aria-live="polite"
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-[10px] border px-4 py-3 text-xs ${
             verification.valid
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-              : 'border-red-200 bg-red-50 text-red-900'
+              ? 'border-ok-border bg-ok-soft text-ok'
+              : 'border-danger-border bg-danger-soft text-danger'
           }`}
         >
-          <span className="font-medium">
+          <span className="inline-flex items-center gap-2 font-semibold">
+            {verification.valid ? (
+              <ShieldCheck aria-hidden="true" className="h-4 w-4 shrink-0" />
+            ) : (
+              <ShieldAlert aria-hidden="true" className="h-4 w-4 shrink-0" />
+            )}
             {verification.valid
               ? `Hash chain valid · ${verification.totalEvents} event(s) checked`
               : `Integrity failure: ${verification.reason ?? 'chain mismatch detected'}`}
           </span>
           {verification.headHash ? (
-            <code className="font-mono text-[11px] opacity-80">
-              head: {verification.headHash.slice(0, 16)}…
-            </code>
+            <button
+              type="button"
+              onClick={() => void copyHash('head', verification.headHash)}
+              title="Copy full head hash"
+              className={`inline-flex min-h-[32px] items-center gap-1.5 rounded border bg-surface px-2.5 font-mono text-[11px] font-medium ${
+                verification.valid
+                  ? 'border-ok-border text-ok hover:bg-ok/5'
+                  : 'border-danger-border text-danger hover:bg-danger/5'
+              }`}
+            >
+              <span>head: {verification.headHash.slice(0, 16)}…</span>
+              {copiedHash === 'head' ? (
+                <Check aria-hidden="true" className="h-3 w-3" />
+              ) : (
+                <Copy aria-hidden="true" className="h-3 w-3" />
+              )}
+            </button>
           ) : null}
         </div>
       ) : null}
 
-      {/* Filters */}
+      {/* Filter Bar */}
       <form
         onSubmit={handleFilterSubmit}
-        className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3"
+        className="flex flex-wrap items-center gap-2.5 rounded-[10px] border border-line bg-surface p-3 shadow-[var(--shadow-panel)]"
       >
         <select
+          aria-label="Filter by action"
           value={actionFilter}
           onChange={(e) => {
             setPage(1);
             setActionFilter(e.target.value);
           }}
-          className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+          className="op-select min-h-[40px] rounded-md border border-line-strong bg-surface px-3 text-xs font-medium text-ink"
         >
           {ACTION_OPTIONS.map((opt) => (
             <option key={opt || 'all-actions'} value={opt}>
@@ -220,12 +256,13 @@ export function AuditLogsPage() {
         </select>
 
         <select
+          aria-label="Filter by entity type"
           value={entityFilter}
           onChange={(e) => {
             setPage(1);
             setEntityFilter(e.target.value);
           }}
-          className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+          className="op-select min-h-[40px] rounded-md border border-line-strong bg-surface px-3 text-xs font-medium text-ink"
         >
           {ENTITY_OPTIONS.map((opt) => (
             <option key={opt || 'all-entities'} value={opt}>
@@ -236,15 +273,16 @@ export function AuditLogsPage() {
 
         <input
           type="text"
+          aria-label="Filter by actor email"
           value={actorInput}
           onChange={(e) => setActorInput(e.target.value)}
           placeholder="Filter actor email..."
-          className="min-w-[180px] flex-1 rounded-md border border-slate-300 px-2.5 py-1.5 text-xs"
+          className="min-h-[40px] min-w-[180px] flex-1 rounded-md border border-line-strong bg-surface px-3 text-xs text-ink placeholder:text-ink-muted/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15"
         />
 
         <button
           type="submit"
-          className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+          className="min-h-[40px] rounded-md bg-rail px-4 text-xs font-semibold text-white hover:bg-rail-raised"
         >
           Apply
         </button>
@@ -259,7 +297,7 @@ export function AuditLogsPage() {
               setActorFilter('');
               setPage(1);
             }}
-            className="text-xs font-medium text-slate-500 hover:text-slate-800"
+            className="min-h-[40px] px-2.5 text-xs font-semibold text-ink-muted hover:text-ink"
           >
             Clear
           </button>
@@ -273,93 +311,188 @@ export function AuditLogsPage() {
       ) : logs.length === 0 ? (
         <EmptyState
           title="No matching audit events"
-          description="Try clearing your filters or perform an inventory/order action."
+          description="Try clearing your filters or performing an inventory or order operation."
         />
       ) : (
-        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <div className="overflow-hidden rounded-[10px] border border-line bg-surface shadow-[var(--shadow-panel)]">
+          {isDesktop ? (
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-              <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-500">
+            <table className="min-w-full divide-y divide-line text-left text-xs">
+              <thead className="bg-surface-hover text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-muted">
                 <tr>
-                  <th className="w-8 px-2 py-2.5" aria-label="Expand" />
-                  <th className="px-3 py-2.5">#</th>
-                  <th className="px-4 py-2.5">Timestamp</th>
-                  <th className="px-4 py-2.5">Actor</th>
-                  <th className="px-4 py-2.5">Action</th>
-                  <th className="px-4 py-2.5">Entity</th>
-                  <th className="px-4 py-2.5">Details</th>
+                  <th className="w-10 px-2 py-3" aria-label="Expand" />
+                  <th className="px-3 py-3">#</th>
+                  <th className="px-4 py-3">Timestamp</th>
+                  <th className="px-4 py-3">Actor</th>
+                  <th className="px-4 py-3">Action</th>
+                  <th className="px-4 py-3">Entity</th>
+                  <th className="px-4 py-3">Summary</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-line/80">
                 {logs.map((entry) => {
                   const isExpanded = expandedId === entry.id;
                   return (
-                    <tr key={entry.id} className="align-top hover:bg-slate-50/80">
-                      <td className="px-2 py-2.5">
-                        <button
-                          type="button"
-                          aria-expanded={isExpanded}
-                          aria-label={isExpanded ? 'Collapse metadata' : 'Expand metadata'}
-                          onClick={() => setExpandedId(isExpanded ? null : entry.id)}
-                          className="rounded p-0.5 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
-                        >
-                          {isExpanded ? (
-                            <ChevronDown className="h-3.5 w-3.5" />
-                          ) : (
-                            <ChevronRight className="h-3.5 w-3.5" />
-                          )}
-                        </button>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 font-mono text-slate-500">
-                        {entry.sequenceNumber}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-2.5 font-mono text-slate-500">
-                        {formatDateTime(entry.createdAt)}
-                      </td>
-                      <td className="px-4 py-2.5 font-medium text-slate-800">{entry.actorEmail}</td>
-                      <td className="px-4 py-2.5">
-                        <Badge tone={actionTone(entry.action)}>{entry.action}</Badge>
-                      </td>
-                      <td className="px-4 py-2.5 font-mono text-slate-700">
-                        {entry.entityType}
-                        <span className="ml-1.5 text-slate-400">
-                          {entry.entityId.slice(0, 8)}
-                        </span>
-                      </td>
-                      <td className="px-4 py-2.5 text-[11px] text-slate-600">
-                        {isExpanded ? (
-                          <div className="max-w-md space-y-1.5">
-                            <pre className="overflow-auto rounded bg-slate-100 p-2 font-mono">
-                              {JSON.stringify(entry.metadata, null, 2)}
-                            </pre>
-                            <div className="font-mono text-[10px] text-slate-400">
-                              hash: {entry.eventHash.slice(0, 16)}… · prev: {entry.prevHash.slice(0, 12)}…
+                    <Fragment key={entry.id}>
+                      <tr className="transition-colors hover:bg-surface-hover/80">
+                        <td className="px-2 py-2.5">
+                          <button
+                            type="button"
+                            aria-expanded={isExpanded}
+                            aria-label={isExpanded ? 'Collapse metadata' : 'Expand metadata'}
+                            onClick={() => setExpandedId(isExpanded ? null : entry.id)}
+                            className="flex min-h-[32px] min-w-[32px] items-center justify-center rounded text-ink-muted hover:bg-surface-sunk hover:text-ink"
+                          >
+                            {isExpanded ? (
+                              <ChevronDown className="h-3.5 w-3.5" />
+                            ) : (
+                              <ChevronRight className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-3 font-mono font-medium tabular-nums text-ink-muted">
+                          {entry.sequenceNumber}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-ink-muted">
+                          {formatDateTime(entry.createdAt)}
+                        </td>
+                        <td className="px-4 py-3 font-medium text-ink">{entry.actorEmail}</td>
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <Badge tone={actionTone(entry.action)}>{entry.action}</Badge>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-ink-secondary">
+                          {entry.entityType}
+                          <span className="ml-1.5 text-ink-muted">{entry.entityId.slice(0, 8)}</span>
+                        </td>
+                        <td className="max-w-[300px] truncate px-4 py-3 font-mono text-[11px] text-ink-secondary">
+                          {summarizeMetadata(entry.metadata)}
+                        </td>
+                      </tr>
+                      {isExpanded ? (
+                        <tr className="bg-surface-hover">
+                          <td colSpan={7} className="px-6 py-4">
+                            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+                              <div>
+                                <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                                  Event Metadata
+                                </div>
+                                <pre className="max-h-56 overflow-auto rounded-[8px] border border-rail-border bg-rail p-3.5 font-mono text-xs leading-relaxed text-rail-text">
+                                  {JSON.stringify(entry.metadata, null, 2)}
+                                </pre>
+                              </div>
+                              <div className="space-y-3 rounded-[8px] border border-line bg-surface p-3.5 text-xs">
+                                <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                                  Hash Chain Seal
+                                </div>
+                                <div>
+                                  <div className="text-[11px] text-ink-muted">Event hash</div>
+                                  <div className="mt-0.5 flex items-center justify-between gap-2">
+                                    <code className="truncate font-mono text-[11px] font-medium text-ink">
+                                      {entry.eventHash}
+                                    </code>
+                                    <button
+                                      type="button"
+                                      aria-label="Copy event hash"
+                                      onClick={() => void copyHash(`${entry.id}-ev`, entry.eventHash)}
+                                      className="flex min-h-[28px] min-w-[28px] shrink-0 items-center justify-center rounded border border-line text-ink-muted hover:text-ink"
+                                    >
+                                      {copiedHash === `${entry.id}-ev` ? (
+                                        <Check className="h-3 w-3 text-ok" />
+                                      ) : (
+                                        <Copy className="h-3 w-3" />
+                                      )}
+                                    </button>
+                                  </div>
+                                </div>
+                                <div>
+                                  <div className="text-[11px] text-ink-muted">Previous hash</div>
+                                  <div className="mt-0.5 flex items-center justify-between gap-2">
+                                    <code className="truncate font-mono text-[11px] text-ink-secondary">
+                                      {entry.prevHash}
+                                    </code>
+                                    <button
+                                      type="button"
+                                      aria-label="Copy previous hash"
+                                      onClick={() => void copyHash(`${entry.id}-prev`, entry.prevHash)}
+                                      className="flex min-h-[28px] min-w-[28px] shrink-0 items-center justify-center rounded border border-line text-ink-muted hover:text-ink"
+                                    >
+                                      {copiedHash === `${entry.id}-prev` ? (
+                                        <Check className="h-3 w-3 text-ok" />
+                                      ) : (
+                                        <Copy className="h-3 w-3" />
+                                      )}
+                                    </button>
+                                  </div>
+                                </div>
+                                <div className="border-t border-line pt-2 text-[11px] text-ink-muted">
+                                  Entity ID: <code className="font-mono text-ink-secondary">{entry.entityId}</code>
+                                </div>
+                              </div>
                             </div>
-                          </div>
-                        ) : (
-                          <span className="block max-w-sm truncate font-mono">
-                            {summarizeMetadata(entry.metadata)}
-                          </span>
-                        )}
-                      </td>
-                    </tr>
+                          </td>
+                        </tr>
+                      ) : null}
+                    </Fragment>
                   );
                 })}
               </tbody>
             </table>
           </div>
+          ) : (
+          <ul className="divide-y divide-line">
+            {logs.map((entry) => {
+              const isExpanded = expandedId === entry.id;
+              return (
+                <li key={entry.id} className="space-y-2 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <Badge tone={actionTone(entry.action)}>{entry.action}</Badge>
+                    <span className="font-mono text-[11px] text-ink-muted">
+                      #{entry.sequenceNumber}
+                    </span>
+                  </div>
+                  <div className="text-xs font-medium text-ink">{entry.actorEmail}</div>
+                  <div className="font-mono text-[11px] text-ink-secondary">
+                    {summarizeMetadata(entry.metadata)}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-ink-muted">
+                    <span>{formatDateTime(entry.createdAt)}</span>
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      onClick={() => setExpandedId(isExpanded ? null : entry.id)}
+                      className="min-h-[36px] rounded-md border border-line-strong bg-surface-hover px-2.5 text-[11px] font-semibold text-ink-secondary"
+                    >
+                      {isExpanded ? 'Hide details' : 'Details'}
+                    </button>
+                  </div>
+                  {isExpanded ? (
+                    <div className="space-y-2 pt-1">
+                      <pre className="overflow-auto rounded-md border border-rail-border bg-rail p-3 font-mono text-[11px] text-rail-text">
+                        {JSON.stringify(entry.metadata, null, 2)}
+                      </pre>
+                      <div className="truncate font-mono text-[10px] text-ink-muted">
+                        hash: {entry.eventHash.slice(0, 20)}… · prev: {entry.prevHash.slice(0, 12)}…
+                      </div>
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+          )}
 
           {pagination && pagination.totalPages > 1 ? (
-            <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-600">
+            <div className="flex items-center justify-between gap-2 border-t border-line bg-surface-hover px-4 py-2.5 text-xs text-ink-muted">
               <span>
-                Page {pagination.page} of {pagination.totalPages} ({pagination.total} events)
+                Page <strong className="text-ink">{pagination.page}</strong> of{' '}
+                {pagination.totalPages} ({pagination.total} events)
               </span>
               <div className="flex gap-1.5">
                 <button
                   type="button"
                   disabled={pagination.page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="rounded border border-slate-300 bg-white px-2.5 py-1 hover:bg-slate-100 disabled:opacity-40"
+                  className="min-h-[38px] rounded-md border border-line-strong bg-surface px-3 font-medium text-ink-secondary hover:bg-surface-sunk disabled:opacity-40 sm:min-h-[32px]"
                 >
                   Previous
                 </button>
@@ -367,7 +500,7 @@ export function AuditLogsPage() {
                   type="button"
                   disabled={pagination.page >= pagination.totalPages}
                   onClick={() => setPage((p) => p + 1)}
-                  className="rounded border border-slate-300 bg-white px-2.5 py-1 hover:bg-slate-100 disabled:opacity-40"
+                  className="min-h-[38px] rounded-md border border-line-strong bg-surface px-3 font-medium text-ink-secondary hover:bg-surface-sunk disabled:opacity-40 sm:min-h-[32px]"
                 >
                   Next
                 </button>
