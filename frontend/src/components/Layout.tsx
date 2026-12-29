@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Boxes,
+  ExternalLink,
   FileScan,
   LogOut,
   MessageSquareText,
   ScrollText,
-  ExternalLink,
+  ShieldOff,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { API_BASE, getApiDocsUrl } from '../lib/api';
@@ -41,7 +42,7 @@ export function BrandMark({
 }
 
 export function Layout() {
-  const { user, logout, hasRole } = useAuth();
+  const { user, logout, logoutAll, hasRole } = useAuth();
   const navigate = useNavigate();
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -63,11 +64,15 @@ export function Layout() {
     };
   }, []);
 
-  async function handleLogout() {
+  async function handleLogout(allDevices = false) {
     if (loggingOut) return;
     setLoggingOut(true);
     try {
-      await logout();
+      if (allDevices) {
+        await logoutAll();
+      } else {
+        await logout();
+      }
       navigate('/login', { replace: true });
     } finally {
       setLoggingOut(false);
@@ -214,6 +219,16 @@ export function Layout() {
                   aria-label="Sign out"
                   className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-md border border-rail-border bg-rail px-2.5 text-xs font-medium text-rail-text transition-colors hover:border-rail-muted hover:text-white disabled:opacity-50"
                 >
+                  <LogOut aria-hidden="true" className="h-3.5 w-3.5" />
+                  {loggingOut ? 'Signing out...' : 'Sign out'}
+                </button>
+                <button
+                  type="button"
+                  disabled={loggingOut}
+                  onClick={() => void handleLogout(true)}
+                  title="Sign out from all devices"
+                  aria-label="Sign out from all devices"
+                  className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md border border-rail-border bg-rail text-rail-muted transition-colors hover:border-[#f87171]/60 hover:text-[#fca5a5] disabled:opacity-50"
                 >
                   <ShieldOff aria-hidden="true" className="h-3.5 w-3.5" />
                 </button>

@@ -8,8 +8,10 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  ApiError,
   apiFetch,
   clearAuthTokens,
+  getAccessToken,
   readCsrfToken,
   setAuthTokens,
   setSessionExpiredHandler,
@@ -49,12 +51,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         clearAuthTokens(false);
         setUser(null);
       } else if (message.type === 'token_refreshed') {
-        setAuthTokens(message.accessToken, message.csrfToken, false);
+        const expectedToken = message.accessToken;
+        setAuthTokens(expectedToken, message.csrfToken, false);
         void apiFetch<{ user: User }>('/api/auth/me', { skipAuthRefresh: true })
-          .then((res) => setUser(res.user))
-          .catch(() => {
-            clearAuthTokens(false);
-            setUser(null);
+          .then((res) => {
+            if (getAccessToken() === expectedToken) {
+              setUser(res.user);
+            }
+          })
+          .catch((err: unknown) => {
+            if (
+              getAccessToken() === expectedToken &&
+              err instanceof ApiError &&
+              (err.status === 401 || err.status === 403)
+            ) {
+              clearAuthTokens(false);
+              setUser(null);
+            }
           });
       }
     });
@@ -114,7 +127,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await apiFetch<void>('/api/auth/logout', {
         method: 'POST',
-        skipAuthRefresh: true,
         includeCsrf: true,
       });
     } catch {
@@ -129,7 +141,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await apiFetch<void>('/api/auth/logout-all', {
         method: 'POST',
-        skipAuthRefresh: true,
         includeCsrf: true,
       });
     } catch {
