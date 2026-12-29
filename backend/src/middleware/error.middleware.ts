@@ -55,7 +55,7 @@ export function errorHandler(
       code: issue.code,
     }));
   } else if (err instanceof MulterError) {
-    statusCode = 400;
+    statusCode = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
     code = 'BAD_REQUEST';
     message = `File upload error: ${err.message}`;
   } else if (err instanceof Prisma.PrismaClientKnownRequestError) {

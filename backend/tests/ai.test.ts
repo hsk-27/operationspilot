@@ -170,6 +170,16 @@ describe('AI Document Extraction, Upload Hardening & Ops Assistant SSE', () => {
         contentType: 'application/octet-stream',
       });
     expect(exeRes.status).toBe(400);
+
+    // Oversized upload (> 5 MB) must return 413 Payload Too Large.
+    const oversizedRes = await request(app)
+      .post('/api/ai/extract-document')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .attach('file', Buffer.alloc(5 * 1024 * 1024 + 16, 'a'), {
+        filename: 'oversized.txt',
+        contentType: 'text/plain',
+      });
+    expect(oversizedRes.status).toBe(413);
   });
 
   it('rejects malformed Gemini JSON output via Zod validation and does not persist it', async () => {
