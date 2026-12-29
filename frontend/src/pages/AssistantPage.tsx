@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Check, Copy, Send, Square, Trash2, Wrench } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  MessageSquareText,
+  Send,
+  ShieldCheck,
+  Square,
+  Trash2,
+  Wrench,
+} from 'lucide-react';
 import { ApiError, streamSsePost } from '../lib/api';
 import { Badge } from '../components/Badge';
 import { ErrorBanner } from '../components/StateViews';
@@ -25,23 +34,28 @@ const SUGGESTIONS = [
   'Show the most recent audit logs',
 ];
 
+// Splits a single line into plain text and 4 safe inline tokens:
+// **bold**, `code`, _italic_, and *italic*. Word-boundary lookarounds keep
+// identifiers like GEMINI_MOCK_MODE intact instead of turning them into italics.
+const INLINE_MARKDOWN_REGEX =
+  /(\*\*[^*\n]+\*\*|`[^`\n]+`|(?<!\w)_[^_\n]+_(?!\w)|(?<!\*)\*[^*\n]+\*(?!\*))/g;
+
 function renderInlineMarkdown(line: string): ReactNode[] {
-  // Negative lookbehind/lookahead prevents intra-word underscores (like GEMINI_MOCK_MODE)
-  // from being treated as italic delimiters.
-  const parts = line.split(
-    /(\*\*[^*\n]+\*\*|`[^`\n]+`|(?<!\w)_[^_\n]+_(?!\w)|(?<!\*)\*[^*\n]+\*(?!\*))/g,
-  );
+  const parts = line.split(INLINE_MARKDOWN_REGEX);
   return parts.map((part, idx) => {
     if (part.startsWith('**') && part.endsWith('**')) {
       return (
-        <strong key={idx} className="font-semibold text-slate-900">
+        <strong key={idx} className="font-semibold text-ink">
           {part.slice(2, -2)}
         </strong>
       );
     }
     if (part.startsWith('`') && part.endsWith('`')) {
       return (
-        <code key={idx} className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px] text-slate-800">
+        <code
+          key={idx}
+          className="rounded border border-line bg-surface-sunk px-1 py-0.5 font-mono text-[11px] font-medium text-ink"
+        >
           {part.slice(1, -1)}
         </code>
       );
@@ -51,7 +65,7 @@ function renderInlineMarkdown(line: string): ReactNode[] {
       (part.startsWith('*') && part.endsWith('*') && part.length > 2)
     ) {
       return (
-        <em key={idx} className="italic text-slate-600">
+        <em key={idx} className="italic text-ink-muted">
           {part.slice(1, -1)}
         </em>
       );
@@ -63,16 +77,18 @@ function renderInlineMarkdown(line: string): ReactNode[] {
 function FormattedText({ text }: { text: string }) {
   const lines = text.split('\n');
   return (
-    <div className="space-y-1 text-sm leading-relaxed text-slate-800">
+    <div className="space-y-1.5 text-sm leading-relaxed text-ink-secondary">
       {lines.map((line, i) => {
         if (!line.trim()) {
           return <div key={i} className="h-1" />;
         }
         if (line.startsWith('- ')) {
           return (
-            <div key={i} className="flex gap-2 pl-2">
-              <span className="text-slate-400">•</span>
-              <span>{renderInlineMarkdown(line.slice(2))}</span>
+            <div key={i} className="flex gap-2 pl-1.5">
+              <span aria-hidden="true" className="text-accent">
+                •
+              </span>
+              <span className="min-w-0">{renderInlineMarkdown(line.slice(2))}</span>
             </div>
           );
         }
@@ -89,6 +105,7 @@ export function AssistantPage() {
   const [error, setError] = useState<{ code?: string; message: string } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const inFlightRef = useRef(false);
   const endRef = useRef<HTMLDivElement | null>(null);
 
   async function copyMessage(id: string, text: string) {
@@ -102,10 +119,10 @@ export function AssistantPage() {
   }
 
   useEffect(() => {
+    if (messages.length === 0) return;
     endRef.current?.scrollIntoView({ behavior: streaming ? 'auto' : 'smooth' });
   }, [messages, streaming]);
 
-  // Abort any in-flight SSE stream if the user navigates away mid-response.
   useEffect(() => {
     return () => {
       abortRef.current?.abort();
@@ -114,7 +131,8 @@ export function AssistantPage() {
 
   async function sendPrompt(promptText: string) {
     const trimmed = promptText.trim();
-    if (!trimmed || streaming) return;
+    if (!trimmed || inFlightRef.current) return;
+    inFlightRef.current = true;
 
     setError(null);
     setInput('');
@@ -135,7 +153,7 @@ export function AssistantPage() {
     };
 
     const history = messages
-      .filter((m) => m.text.trim().length > 0)
+      .filter((m) => !m.failed && m.text.trim().length > 0)
       .slice(-10)
       .map((m) => ({ role: m.role, text: m.text.trim().slice(0, 4000) }));
 
@@ -144,6 +162,7 @@ export function AssistantPage() {
 
     const controller = new AbortController();
     abortRef.current = controller;
+    let receivedTerminalEvent = false;
 
     try {
       await streamSsePost(
@@ -183,6 +202,7 @@ export function AssistantPage() {
                 prev.map((m) => (m.id === assistantId ? { ...m, text: m.text + chunk } : m)),
               );
             } else if (event === 'done') {
+              receivedTerminalEvent = true;
               setMessages((prev) =>
                 prev.map((m) =>
                   m.id === assistantId
@@ -191,6 +211,7 @@ export function AssistantPage() {
                 ),
               );
             } else if (event === 'error') {
+              receivedTerminalEvent = true;
               const code = String(payload.code ?? 'STREAM_ERROR');
               const message = String(payload.message ?? 'Streaming error');
               setError({ code, message });
@@ -203,6 +224,17 @@ export function AssistantPage() {
           },
         },
       );
+      if (!receivedTerminalEvent && !controller.signal.aborted) {
+        setError({
+          code: 'STREAM_INTERRUPTED',
+          message: 'Assistant stream ended unexpectedly before completing.',
+        });
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId ? { ...m, isStreaming: false, failed: true } : m,
+          ),
+        );
+      }
     } catch (err) {
       if (!controller.signal.aborted) {
         if (err instanceof ApiError) {
@@ -217,6 +249,7 @@ export function AssistantPage() {
         );
       }
     } finally {
+      inFlightRef.current = false;
       setStreaming(false);
       abortRef.current = null;
       setMessages((prev) =>
@@ -230,16 +263,46 @@ export function AssistantPage() {
     void sendPrompt(input);
   }
 
+  function renderModelBody(msg: ChatMessage): ReactNode {
+    if (msg.text) {
+      return <FormattedText text={msg.text} />;
+    }
+    if (msg.isStreaming) {
+      return (
+        <span className="text-xs font-medium text-ink-muted">
+          Executing allowlisted read-only tools...
+        </span>
+      );
+    }
+    if (msg.failed) {
+      return (
+        <span className="text-xs font-medium text-danger">
+          Assistant request failed.
+        </span>
+      );
+    }
+    return <span className="text-xs text-ink-muted">Stream stopped.</span>;
+  }
+
   return (
-    <div className="flex h-[calc(100vh-8.5rem)] flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="flex min-h-[540px] flex-col gap-4 lg:h-[calc(100dvh-3.75rem)]">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">Ops Assistant</h1>
-          <p className="mt-0.5 text-sm text-slate-600">
-            Streaming SSE assistant backed by allowlisted read-only tools:{' '}
-            <code className="font-mono text-xs">getLowStockProducts</code>,{' '}
-            <code className="font-mono text-xs">getOrderStatus</code>,{' '}
-            <code className="font-mono text-xs">getRecentAuditLogs</code>.
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">Ops Assistant</h1>
+          <p className="mt-1 text-sm text-ink-muted">
+            Read-only SSE query console backed by allowlisted tools:{' '}
+            <code className="rounded bg-surface-sunk px-1.5 py-0.5 font-mono text-xs text-ink">
+              getLowStockProducts
+            </code>
+            ,{' '}
+            <code className="rounded bg-surface-sunk px-1.5 py-0.5 font-mono text-xs text-ink">
+              getOrderStatus
+            </code>
+            ,{' '}
+            <code className="rounded bg-surface-sunk px-1.5 py-0.5 font-mono text-xs text-ink">
+              getRecentAuditLogs
+            </code>
+            .
           </p>
         </div>
         {messages.length > 0 && !streaming ? (
@@ -249,38 +312,53 @@ export function AssistantPage() {
               setMessages([]);
               setError(null);
             }}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-line-strong bg-surface px-3 text-xs font-semibold text-ink-secondary hover:bg-surface-hover hover:text-ink"
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
             Clear chat
           </button>
         ) : null}
       </div>
 
       {error ? (
-        <ErrorBanner
-          code={error.code}
-          message={error.message}
-          onDismiss={() => setError(null)}
-        />
+        <ErrorBanner code={error.code} message={error.message} onDismiss={() => setError(null)} />
       ) : null}
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <div className="flex-1 space-y-4 overflow-y-auto p-4">
+      <div className="flex min-h-[420px] flex-1 flex-col overflow-hidden rounded-[10px] border border-line bg-surface shadow-[var(--shadow-panel)]">
+        {/* Guardrail Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-hover px-4 py-2 text-[11px] text-ink-muted">
+          <span className="inline-flex items-center gap-1.5 font-medium text-ink-secondary">
+            <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 text-accent" />
+            Read-only enforcement active · Tools inherit your role and record ownership
+          </span>
+          <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+            Max 8 tool calls / turn
+          </span>
+        </div>
+
+        {/* Message Stream */}
+        <div
+          aria-live="polite"
+          className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-5"
+        >
           {messages.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center text-center">
-              <p className="text-sm font-semibold text-slate-900">Ask about live warehouse state</p>
-              <p className="mt-1 max-w-md text-xs text-slate-500">
-                Tool execution inherits your JWT role and IDOR permissions, so VIEWER accounts
-                cannot query audit logs or other users&apos; orders through the assistant.
+            <div className="flex h-full min-h-[280px] flex-col items-center justify-center py-6 text-center">
+              <div className="flex h-11 w-11 items-center justify-center rounded-[9px] border border-accent-border bg-accent-soft text-accent">
+                <MessageSquareText aria-hidden="true" className="h-5 w-5" />
+              </div>
+              <h2 className="mt-4 text-base font-semibold text-ink">
+                Query live operations data
+              </h2>
+              <p className="mt-1.5 max-w-md text-xs leading-relaxed text-ink-muted">
+                Responses stream over SSE with visible tool execution traces. Requests attempting to mutate stock, orders, or audit logs are blocked by the backend tool allowlist.
               </p>
-              <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <div className="mt-6 grid w-full max-w-xl gap-2 sm:grid-cols-3">
                 {SUGGESTIONS.map((suggestion) => (
                   <button
                     key={suggestion}
                     type="button"
                     onClick={() => void sendPrompt(suggestion)}
-                    className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                    className="flex min-h-[56px] items-center justify-center rounded-[8px] border border-line bg-surface-hover px-3.5 py-2.5 text-center text-xs font-medium text-ink-secondary transition-colors hover:border-accent-border hover:bg-accent-soft/60 hover:text-accent-strong"
                   >
                     {suggestion}
                   </button>
@@ -294,60 +372,59 @@ export function AssistantPage() {
                 className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 <div
-                  className={`max-w-2xl rounded-lg px-4 py-3 ${
+                  className={`max-w-2xl rounded-[10px] px-4 py-3 ${
                     msg.role === 'user'
-                      ? 'bg-slate-900 text-sm text-white'
-                      : 'border border-slate-200 bg-slate-50 text-slate-900'
+                      ? 'bg-rail text-sm text-white'
+                      : 'w-full border border-line bg-surface-hover text-ink'
                   }`}
                 >
                   {msg.role === 'model' && msg.tools.length > 0 ? (
-                    <div className="mb-2 flex flex-wrap gap-1.5">
+                    <div className="mb-3 flex flex-wrap gap-1.5 border-b border-line pb-2.5">
                       {msg.tools.map((tool, idx) => (
-                        <Badge key={`${tool.name}-${idx}`} tone="blue">
-                          <Wrench className="mr-1 h-3 w-3" />
+                        <Badge key={`${tool.name}-${idx}`} tone="teal">
+                          <Wrench aria-hidden="true" className="h-3 w-3 shrink-0" />
                           <span className="font-mono">{tool.name}</span>
-                          {tool.summary ? <span className="ml-1 opacity-75">· {tool.summary}</span> : null}
+                          {tool.summary ? (
+                            <span className="font-normal opacity-80">· {tool.summary}</span>
+                          ) : null}
                         </Badge>
                       ))}
                     </div>
                   ) : null}
 
                   {msg.role === 'user' ? (
-                    <span>{msg.text}</span>
-                  ) : msg.text ? (
-                    <FormattedText text={msg.text} />
-                  ) : msg.isStreaming ? (
-                    <span className="text-xs text-slate-500">Calling allowlisted tools...</span>
-                  ) : msg.failed ? (
-                    <span className="text-xs text-red-700">Assistant request failed.</span>
+                    <span className="leading-relaxed">{msg.text}</span>
                   ) : (
-                    <span className="text-xs text-slate-400">Stream stopped.</span>
+                    renderModelBody(msg)
                   )}
 
                   {msg.role === 'model' && msg.isStreaming ? (
-                    <span className="ml-1 inline-block h-3.5 w-1.5 animate-pulse bg-slate-400 align-middle" />
+                    <span
+                      aria-hidden="true"
+                      className="ml-1 inline-block h-3.5 w-1.5 animate-pulse bg-accent align-middle"
+                    />
                   ) : msg.role === 'model' && msg.isMock !== undefined ? (
-                    <div className="mt-2 flex items-center justify-end gap-2">
+                    <div className="mt-3 flex items-center justify-end gap-2 border-t border-line/70 pt-2">
                       {msg.text ? (
                         <button
                           type="button"
                           onClick={() => void copyMessage(msg.id, msg.text)}
-                          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-slate-500 hover:bg-slate-200/70 hover:text-slate-800"
+                          className="inline-flex min-h-[32px] items-center gap-1 rounded px-2 text-[11px] font-semibold text-ink-muted hover:bg-surface-sunk hover:text-ink"
                         >
                           {copiedId === msg.id ? (
                             <>
-                              <Check className="h-3 w-3" />
+                              <Check aria-hidden="true" className="h-3 w-3 text-ok" />
                               Copied
                             </>
                           ) : (
                             <>
-                              <Copy className="h-3 w-3" />
+                              <Copy aria-hidden="true" className="h-3 w-3" />
                               Copy
                             </>
                           )}
                         </button>
                       ) : null}
-                      <Badge tone={msg.isMock ? 'amber' : 'emerald'}>
+                      <Badge tone={msg.isMock ? 'amber' : 'emerald'} dot>
                         {msg.isMock ? 'Mock Mode' : 'Live Gemini'}
                       </Badge>
                     </div>
@@ -359,14 +436,15 @@ export function AssistantPage() {
           <div ref={endRef} />
         </div>
 
+        {/* Follow-up suggestions */}
         {messages.length > 0 && !streaming ? (
-          <div className="no-scrollbar flex gap-1.5 overflow-x-auto border-t border-slate-100 bg-slate-50/70 px-3 py-2">
+          <div className="no-scrollbar flex gap-2 overflow-x-auto border-t border-line bg-surface-hover px-3 py-2">
             {SUGGESTIONS.map((suggestion) => (
               <button
                 key={suggestion}
                 type="button"
                 onClick={() => void sendPrompt(suggestion)}
-                className="shrink-0 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                className="min-h-[36px] shrink-0 rounded-full border border-line-strong bg-surface px-3 text-[11px] font-medium text-ink-secondary hover:border-accent-border hover:bg-accent-soft hover:text-accent-strong"
               >
                 {suggestion}
               </button>
@@ -374,34 +452,36 @@ export function AssistantPage() {
           </div>
         ) : null}
 
+        {/* Composer */}
         <form
           onSubmit={handleSubmit}
-          className="flex items-center gap-2 border-t border-slate-200 bg-white p-3"
+          className="flex items-center gap-2 border-t border-line bg-surface p-3"
         >
           <input
             type="text"
+            aria-label="Ask Operations Assistant"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask about low-stock SKUs, order status, or recent audit events..."
-            className="flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-900"
+            className="min-h-[44px] min-w-0 flex-1 rounded-md border border-line-strong bg-surface px-3.5 text-sm text-ink placeholder:text-ink-muted/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15"
           />
           {streaming ? (
             <button
               type="button"
               onClick={() => abortRef.current?.abort()}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-md border border-danger-border bg-danger-soft px-4 text-sm font-semibold text-danger hover:bg-danger/15"
             >
-              <Square className="h-3.5 w-3.5" />
+              <Square aria-hidden="true" className="h-3.5 w-3.5" />
               Stop
             </button>
           ) : (
             <button
               type="submit"
               disabled={!input.trim()}
-              className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-md bg-accent px-4 text-sm font-semibold text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
             >
-              <Send className="h-4 w-4" />
-              Send
+              <Send aria-hidden="true" className="h-4 w-4" />
+              <span>Send</span>
             </button>
           )}
         </form>
