@@ -78,7 +78,7 @@ describe('Auth, Protected Routes & In-Memory Token Storage', () => {
     );
 
     await user.type(await screen.findByLabelText(/email/i), 'operator@opspilot.local');
-    await user.type(screen.getByLabelText(/password/i), 'WrongPass123!');
+    await user.type(screen.getByLabelText(/^password$/i), 'WrongPass123!');
     await user.click(screen.getByRole('button', { name: /^sign in$/i }));
 
     expect(await screen.findByText(/invalid email or password/i)).toBeInTheDocument();
@@ -151,7 +151,7 @@ describe('Auth, Protected Routes & In-Memory Token Storage', () => {
 
     await user.type(await screen.findByLabelText(/full name/i), 'Alex Rivera');
     await user.type(screen.getByLabelText(/email/i), 'alex@example.com');
-    await user.type(screen.getByLabelText(/password/i), 'StrongPass123!');
+    await user.type(screen.getByLabelText(/^password$/i), 'StrongPass123!');
     await user.click(screen.getByRole('button', { name: /register/i }));
 
     expect(await screen.findByText('Registered Inventory')).toBeInTheDocument();
