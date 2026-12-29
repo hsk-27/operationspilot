@@ -328,4 +328,15 @@ describe('Quality & Reliability Regression Tests', () => {
       expect(screen.getByTestId('auth-user')).toHaveTextContent('signed-out');
     });
   });
+
+  it('ModalDialog prefers focusing the first form field when inputs are present', () => {
+    render(
+      <ModalDialog title="Form Focus Test" onClose={() => undefined}>
+        <label htmlFor="sku-field">SKU</label>
+        <input id="sku-field" type="text" />
+      </ModalDialog>,
+    );
+    expect(screen.getByLabelText('SKU')).toHaveFocus();
+  });
+
 });

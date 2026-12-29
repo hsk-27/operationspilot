@@ -221,7 +221,12 @@ export function ModalDialog({
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    const firstInput = panelRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+    // Prefer focusing the first form field when present; fall back to the first control (e.g. Close button).
+    const firstField = panelRef.current?.querySelector<HTMLElement>(
+      'input:not([disabled]), select:not([disabled]), textarea:not([disabled])',
+    );
+    const firstInput =
+      firstField ?? panelRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
     firstInput?.focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
