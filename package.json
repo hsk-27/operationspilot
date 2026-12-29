@@ -18,6 +18,8 @@
     "test": "npm --workspace=backend run test",
     "test:frontend": "npm --workspace=frontend run test",
     "test:e2e": "playwright test",
+    "verify": "node scripts/verify.mjs",
+    "verify:db": "node scripts/verify.mjs --with-db",
     "seed": "npm --workspace=backend run seed",
     "prisma:generate": "npm --workspace=backend run prisma:generate",
     "prisma:migrate": "npm --workspace=backend run prisma:migrate"

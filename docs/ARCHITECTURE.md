@@ -77,3 +77,4 @@ Every transaction acquires PostgreSQL locks in one consistent order:
 - `src/pages/` — `LoginPage` (demo quick-fill gated behind `DEV` / `VITE_SHOW_DEMO_ACCOUNTS=true`), `RegisterPage`, `InventoryPage`, `ExtractionsPage`, `AssistantPage`, `AuditLogsPage`.
 - `src/components/` — `Layout` (brand mark, desktop rail, mobile header/nav), `AuthShell`, `CheckoutPanel`, `OrdersTable`, `InventoryModals`, `ErrorBoundary`, `ProtectedRoute`, `Badge`, `StateViews`.
 - `src/lib/useMediaQuery.ts` — Reactive media-query hooks mounting only the active desktop/mobile branch.
+- Verification gate: `npm run verify` (`scripts/verify.mjs`) runs Prisma validate, backend/frontend `tsc`, unit/env/OpenAPI contract/LLM eval suites, frontend Vitest, production builds, and explicit-`any` scan; `npm run verify:db` adds PostgreSQL integration tests (Playwright E2E runs separately via `npm run test:e2e` against a running disposable stack).
