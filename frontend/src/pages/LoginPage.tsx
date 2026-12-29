@@ -22,7 +22,10 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const rawFrom = (location.state as { from?: string } | null)?.from;
-  const from = rawFrom && rawFrom.startsWith('/') && !rawFrom.startsWith('//') ? rawFrom : '/inventory';
+  const from =
+    rawFrom && rawFrom.startsWith('/') && !rawFrom.startsWith('//') && !rawFrom.startsWith('/\\')
+      ? rawFrom
+      : '/inventory';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
