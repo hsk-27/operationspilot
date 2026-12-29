@@ -17,8 +17,10 @@ export function ProtectedRoute({
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-16">
-        <LoadingState label="Checking session..." />
+      <div className="mx-auto flex min-h-[60vh] max-w-md items-center justify-center px-4 py-16">
+        <div className="w-full">
+          <LoadingState label="Verifying active session..." />
+        </div>
       </div>
     );
   }
@@ -29,13 +31,19 @@ export function ProtectedRoute({
 
   if (allowedRoles && !hasRole(...allowedRoles)) {
     return (
-      <div className="mx-auto max-w-xl py-16">
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-6 text-center">
-          <ShieldAlert className="mx-auto h-8 w-8 text-amber-600" />
-          <h2 className="mt-3 text-base font-semibold text-slate-900">403 — Access Restricted</h2>
-          <p className="mt-1 text-sm text-slate-700">
-            Your current role (<span className="font-mono font-semibold">{user.role}</span>) does
-            not have permission to view this section.
+      <div className="mx-auto max-w-lg py-16">
+        <div className="rounded-[10px] border border-warn-border bg-warn-soft p-8 text-center shadow-[var(--shadow-panel)]">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-warn-border bg-surface text-warn">
+            <ShieldAlert aria-hidden="true" className="h-6 w-6" />
+          </div>
+          <p className="mt-4 font-mono text-[11px] font-semibold uppercase tracking-widest text-warn">
+            HTTP 403
+          </p>
+          <h1 className="mt-1 text-lg font-semibold tracking-tight text-ink">
+            Access restricted
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
+            Your current role (<code className="rounded bg-surface px-1.5 py-0.5 font-mono text-xs font-semibold text-ink">{user.role}</code>) does not permit viewing this section. Contact an administrator if elevated access is required.
           </p>
         </div>
       </div>
