@@ -53,6 +53,8 @@ export const openApiSpec = {
           stock: { type: 'integer', example: 18 },
           lowStockThreshold: { type: 'integer', example: 10 },
           version: { type: 'integer', example: 2 },
+          createdAt: { type: 'string', format: 'date-time' },
+          updatedAt: { type: 'string', format: 'date-time' },
         },
       },
       Order: {
@@ -65,6 +67,8 @@ export const openApiSpec = {
           totalCents: { type: 'integer', example: 8500 },
           notes: { type: 'string', nullable: true },
           createdAt: { type: 'string', format: 'date-time' },
+          updatedAt: { type: 'string', format: 'date-time' },
+          user: { $ref: '#/components/schemas/User' },
           items: {
             type: 'array',
             items: {
@@ -86,6 +90,10 @@ export const openApiSpec = {
         type: 'object',
         properties: {
           id: { type: 'string', format: 'uuid' },
+          createdById: { type: 'string', format: 'uuid' },
+          fileName: { type: 'string', nullable: true },
+          mimeType: { type: 'string', nullable: true },
+          sourceText: { type: 'string' },
           vendor: { type: 'string', nullable: true },
           invoiceNumber: { type: 'string', nullable: true },
           lineItems: {
@@ -103,6 +111,23 @@ export const openApiSpec = {
           flags: { type: 'array', items: { type: 'string' } },
           modelName: { type: 'string' },
           isMock: { type: 'boolean' },
+          createdAt: { type: 'string', format: 'date-time' },
+          createdBy: { $ref: '#/components/schemas/User' },
+        },
+      },
+      AuditLog: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          sequenceNumber: { type: 'string' },
+          actorId: { type: 'string', format: 'uuid', nullable: true },
+          actorEmail: { type: 'string' },
+          action: { type: 'string' },
+          entityType: { type: 'string' },
+          entityId: { type: 'string' },
+          metadata: { type: 'object', additionalProperties: true },
+          prevHash: { type: 'string' },
+          eventHash: { type: 'string' },
           createdAt: { type: 'string', format: 'date-time' },
         },
       },
@@ -140,7 +165,7 @@ export const openApiSpec = {
           },
         },
         responses: {
-          '201': { description: 'User created with access and refresh tokens' },
+          '201': { description: 'User created; returns accessToken and csrfToken and sets HttpOnly refresh cookie' },
           '400': { description: 'Validation error' },
           '409': { description: 'Email already exists' },
         },
@@ -149,7 +174,7 @@ export const openApiSpec = {
     '/api/auth/login': {
       post: {
         tags: ['Auth'],
-        summary: 'Authenticate and receive JWT access + refresh tokens',
+        summary: 'Authenticate and issue an access token plus HttpOnly refresh cookie',
         requestBody: {
           required: true,
           content: {
@@ -198,6 +223,9 @@ export const openApiSpec = {
         tags: ['Auth'],
         security: [{ bearerAuth: [] }],
         summary: 'Revoke current device session and clear auth cookies (requires X-CSRF-Token)',
+        parameters: [
+          { name: 'X-CSRF-Token', in: 'header', required: true, schema: { type: 'string' } },
+        ],
         responses: {
           '204': { description: 'Logged out' },
           '401': { description: 'Unauthenticated' },
@@ -210,6 +238,9 @@ export const openApiSpec = {
         tags: ['Auth'],
         security: [{ bearerAuth: [] }],
         summary: 'Revoke all active device sessions for the current user and bump tokenVersion',
+        parameters: [
+          { name: 'X-CSRF-Token', in: 'header', required: true, schema: { type: 'string' } },
+        ],
         responses: {
           '204': { description: 'All sessions revoked' },
           '401': { description: 'Unauthenticated' },
@@ -400,7 +431,7 @@ export const openApiSpec = {
                 required: ['status'],
                 properties: {
                   status: { type: 'string', enum: ['CONFIRMED', 'FULFILLED', 'CANCELLED'] },
-                  reason: { type: 'string' },
+                  reason: { type: 'string', minLength: 3, maxLength: 250 },
                 },
               },
             },
@@ -429,6 +460,7 @@ export const openApiSpec = {
                 properties: {
                   text: { type: 'string' },
                   fileName: { type: 'string' },
+                  mimeType: { type: 'string', enum: ['text/plain', 'application/pdf'] },
                 },
               },
             },
