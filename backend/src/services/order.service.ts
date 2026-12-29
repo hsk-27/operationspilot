@@ -94,18 +94,18 @@ export const orderService = {
     actor: AuthUser,
     idempotencyKey?: string,
   ): Promise<CreateOrderResult> {
-    // Merge duplicate productIds in the same checkout payload before locking.
+    // Merge duplicate productIds so each product is locked and decremented once.
     const quantityByProductId = new Map<string, number>();
     for (const item of input.items) {
-      quantityByProductId.set(
-        item.productId,
-        (quantityByProductId.get(item.productId) ?? 0) + item.quantity,
-      );
+      const currentQty = quantityByProductId.get(item.productId) ?? 0;
+      quantityByProductId.set(item.productId, currentQty + item.quantity);
     }
 
-    const normalizedItems = Array.from(quantityByProductId.entries())
-      .map(([productId, quantity]) => ({ productId, quantity }))
-      .sort((a, b) => a.productId.localeCompare(b.productId));
+    const normalizedItems: Array<{ productId: string; quantity: number }> = [];
+    for (const [productId, quantity] of quantityByProductId) {
+      normalizedItems.push({ productId, quantity });
+    }
+    normalizedItems.sort((a, b) => a.productId.localeCompare(b.productId));
 
     const requestHash = sha256Hex(
       canonicalJson({
