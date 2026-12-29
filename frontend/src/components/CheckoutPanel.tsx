@@ -1,4 +1,4 @@
-import type { FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -12,6 +12,52 @@ import { formatCents } from '../lib/format';
 import type { Product } from '../types/api';
 import type { FormErrorState } from './InventoryModals';
 import { ErrorBanner } from './StateViews';
+
+function CartQtyInput({
+  label,
+  quantity,
+  onCommit,
+}: {
+  label: string;
+  quantity: number;
+  onCommit: (qty: number) => void;
+}) {
+  const [draft, setDraft] = useState(String(quantity));
+
+  useEffect(() => {
+    setDraft(String(quantity));
+  }, [quantity]);
+
+  return (
+    <input
+      type="number"
+      min={1}
+      max={10000}
+      aria-label={`Quantity for ${label}`}
+      value={draft}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setDraft(raw);
+        if (raw.trim() === '') return;
+        const parsed = Number(raw);
+        if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 10000) {
+          onCommit(parsed);
+        }
+      }}
+      onBlur={() => {
+        const parsed = Number(draft);
+        if (!Number.isInteger(parsed) || parsed < 1) {
+          setDraft(String(quantity));
+        } else {
+          const clamped = Math.min(10000, parsed);
+          setDraft(String(clamped));
+          if (clamped !== quantity) onCommit(clamped);
+        }
+      }}
+      className="h-9 w-12 border-x border-line text-center font-mono text-xs tabular-nums text-ink focus:outline-none"
+    />
+  );
+}
 
 export interface CartItem {
   productId: string;
@@ -198,14 +244,10 @@ export function CheckoutPanel({
                       >
                         <Minus aria-hidden="true" className="h-3 w-3" />
                       </button>
-                      <input
-                        type="number"
-                        min={1}
-                        max={10000}
-                        aria-label={`Quantity for ${skuLabel}`}
-                        value={item.quantity}
-                        onChange={(e) => onUpdateQty(item.productId, Number(e.target.value))}
-                        className="h-9 w-12 border-x border-line text-center font-mono text-xs tabular-nums text-ink focus:outline-none"
+                      <CartQtyInput
+                        label={skuLabel}
+                        quantity={item.quantity}
+                        onCommit={(qty) => onUpdateQty(item.productId, qty)}
                       />
                       <button
                         type="button"
