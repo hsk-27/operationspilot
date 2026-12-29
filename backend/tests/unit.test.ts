@@ -180,6 +180,26 @@ describe('Unit Tests (No Database Required)', () => {
     expect(createOrderSchema.safeParse({ items: [] }).success).toBe(false);
     expect(updateOrderStatusSchema.safeParse({ status: 'PENDING' }).success).toBe(false);
     expect(updateOrderStatusSchema.safeParse({ status: 'FULFILLED' }).success).toBe(true);
+  it('buildMockExtractionJson ignores Sub Total and trailing unit counts when parsing totals', () => {
+    const subTotalOnly = documentExtractionOutputSchema.parse(
+      JSON.parse(
+        buildMockExtractionJson(
+          'Vendor: Acme\nInvoice #: INV-10\nACTU-01 Qty: 2 $50.00\nSub Total: $100.00',
+        ),
+      ),
+    );
+    expect(subTotalOnly.totalAmount).toBeNull();
+    expect(subTotalOnly.flags).toContain('TOTAL_AMOUNT_MISSING');
+
+    const withTrailingCounts = documentExtractionOutputSchema.parse(
+      JSON.parse(
+        buildMockExtractionJson(
+          'Vendor: Acme\nInvoice #: INV-11\nACTU-01 Qty: 2 $50.00\nTotal Amount: $100.00\nTotal 3\nTotal: 2 pcs',
+        ),
+      ),
+    );
+    expect(withTrailingCounts.totalAmount).toBe(100);
+    expect(withTrailingCounts.flags.some((f) => f.startsWith('TOTAL_MISMATCH:'))).toBe(false);
   });
 
   it('order status transition map keeps FULFILLED and CANCELLED terminal', () => {

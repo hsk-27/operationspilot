@@ -300,9 +300,11 @@ const EXPLICIT_QTY_LINE_REGEX =
 // Compact fallback for lines formatted like "SKU-01 2 $40.00" without a "Qty" label.
 const COMPACT_QTY_LINE_REGEX =
   /\b([A-Z]{2,8}(?:-[A-Z0-9]{1,8})+)\b\s+(?:x\s*)?(\d{1,5})\s+\$\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)/gi;
-// Negative lookbehind avoids matching "Subtotal" or "Line Total"; scanned globally so final grand total wins.
+// Negative lookbehind avoids matching "Subtotal", "Sub Total", or "Line Total";
+// requires a `$` prefix or decimal cents so trailing counts like "Total 3" or
+// "Total: 2 pcs" cannot overwrite the invoice total.
 const TOTAL_AMOUNT_REGEX =
-  /(?<!line\s)\b(?:grand\s+total|total\s+amount|total)\b\s*[:\-]?\s*\$?\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)/gi;
+  /(?<!(?:line|sub)\s)\b(?:grand\s+total|total\s+amount|total)\b\s*[:\-]?\s*(?:\$\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)|((?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2})\b)/gi;
 
 function parseMoney(raw: string): number {
   return Number(raw.replaceAll(',', ''));
@@ -359,8 +361,9 @@ export function buildMockExtractionJson(sourceText: string): string {
 
   let parsedTotal: number | null = null;
   for (const match of sourceText.matchAll(TOTAL_AMOUNT_REGEX)) {
-    if (match[1]) {
-      parsedTotal = parseMoney(match[1]);
+    const rawAmount = match[1] ?? match[2];
+    if (rawAmount) {
+      parsedTotal = parseMoney(rawAmount);
     }
   }
 
