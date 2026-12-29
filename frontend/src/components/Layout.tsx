@@ -261,6 +261,16 @@ export function Layout() {
               </span>
             ) : null}
             {user ? <RoleBadge role={user.role} onDark /> : null}
+            <a
+              href={getApiDocsUrl()}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="OpenAPI Docs"
+              title="OpenAPI Docs"
+              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-md border border-rail-border bg-rail-raised text-rail-muted hover:text-white"
+            >
+              <ExternalLink aria-hidden="true" className="h-4 w-4" />
+            </a>
             {user ? (
               <button
                 type="button"
