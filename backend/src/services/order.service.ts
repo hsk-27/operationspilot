@@ -201,8 +201,6 @@ export const orderService = {
         // Decrement in sorted SKU order (matching the lock acquisition order).
         for (const locked of lockedProducts) {
           const quantity = quantityByProductId.get(locked.id) ?? 0;
-          await productRepository.decrementStock(tx, locked.id, quantity);
-
           const lineTotalCents = locked.unitPriceCents * quantity;
           if (lineTotalCents > MAX_PG_INT4 || totalCents + lineTotalCents > MAX_PG_INT4) {
             throw new AppError(
@@ -212,6 +210,8 @@ export const orderService = {
             );
           }
           totalCents += lineTotalCents;
+
+          await productRepository.decrementStock(tx, locked.id, quantity);
 
           orderItemCreates.push({
             productId: locked.id,
