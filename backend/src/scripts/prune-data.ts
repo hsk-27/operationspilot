@@ -1,8 +1,15 @@
 import 'dotenv/config';
+import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { auditRepository } from '../repositories/audit.repository.js';
 
-const SESSION_RETENTION_DAYS = Number(process.env.SESSION_RETENTION_DAYS ?? 30);
+const retentionSchema = z.coerce.number().int().min(1).max(3650).default(30);
+const parsedRetention = retentionSchema.safeParse(process.env.SESSION_RETENTION_DAYS);
+if (!parsedRetention.success) {
+  console.error('[data:prune] Invalid SESSION_RETENTION_DAYS (expected integer 1-3650)');
+  process.exit(1);
+}
+const SESSION_RETENTION_DAYS = parsedRetention.data;
 
 /**
  * Deletes expired idempotency keys and expired/revoked sessions older than the
