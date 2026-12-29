@@ -108,6 +108,10 @@ export function setSessionExpiredHandler(handler: () => void): void {
   onSessionExpired = handler;
 }
 
+function hasRecentAccessToken(): boolean {
+  return Boolean(memoryAccessToken && Date.now() - lastRefreshedAt < 5000);
+}
+
 async function performRefreshRequest(attempt = 0): Promise<string | null> {
   const csrfToken = readCsrfToken();
   if (!csrfToken) {
@@ -129,19 +133,21 @@ async function performRefreshRequest(attempt = 0): Promise<string | null> {
       // Never clear auth tokens on 409 so we do not falsely sign out the winning tab.
       if (attempt === 0) {
         await new Promise((resolve) => setTimeout(resolve, 150));
-        if (memoryAccessToken && Date.now() - lastRefreshedAt < 5000) {
+        if (hasRecentAccessToken()) {
           return memoryAccessToken;
         }
         return performRefreshRequest(1);
       }
-      return memoryAccessToken && Date.now() - lastRefreshedAt < 5000
-        ? memoryAccessToken
-        : null;
+      return hasRecentAccessToken() ? memoryAccessToken : null;
     }
 
     if (!res.ok) {
-      clearAuthTokens();
-      onSessionExpired?.();
+      // Only clear session state on definitive auth rejections (401/403).
+      // Transient 429/5xx responses must not sign out every open tab.
+      if (res.status === 401 || res.status === 403) {
+        clearAuthTokens();
+        onSessionExpired?.();
+      }
       return null;
     }
 
@@ -206,13 +212,23 @@ async function parseErrorResponse(res: Response): Promise<ApiError> {
 export interface ApiRequestResult<T> {
   data: T;
   headers: Headers;
+  status: number;
 }
 
 export async function apiFetchWithHeaders<T>(
   path: string,
-  options: RequestInit & { skipAuthRefresh?: boolean; includeCsrf?: boolean } = {},
+  options: RequestInit & {
+    skipAuthRefresh?: boolean;
+    includeCsrf?: boolean;
+    allowedStatuses?: number[];
+  } = {},
 ): Promise<ApiRequestResult<T>> {
-  const { skipAuthRefresh = false, includeCsrf = false, ...fetchOptions } = options;
+  const {
+    skipAuthRefresh = false,
+    includeCsrf = false,
+    allowedStatuses = [],
+    ...fetchOptions
+  } = options;
 
   const headers = new Headers(fetchOptions.headers);
   if (memoryAccessToken && !headers.has('Authorization')) {
@@ -239,9 +255,20 @@ export async function apiFetchWithHeaders<T>(
   });
 
   if (res.status === 401 && !skipAuthRefresh) {
+    if (!readCsrfToken()) {
+      clearAuthTokens();
+      onSessionExpired?.();
+      throw await parseErrorResponse(res);
+    }
     const newAccessToken = await tryRefreshAccessToken();
     if (newAccessToken) {
       headers.set('Authorization', `Bearer ${newAccessToken}`);
+      if (includeCsrf) {
+        const refreshedCsrf = readCsrfToken();
+        if (refreshedCsrf) {
+          headers.set('X-CSRF-Token', refreshedCsrf);
+        }
+      }
       res = await fetch(`${API_BASE}${path}`, {
         ...fetchOptions,
         credentials: 'include',
@@ -250,27 +277,31 @@ export async function apiFetchWithHeaders<T>(
     }
   }
 
-  if (!res.ok) {
+  if (!res.ok && !allowedStatuses.includes(res.status)) {
     throw await parseErrorResponse(res);
   }
 
   if (res.status === 204) {
-    return { data: undefined as T, headers: res.headers };
+    return { data: undefined as T, headers: res.headers, status: res.status };
   }
 
   const data = (await res.json()) as T;
-  return { data, headers: res.headers };
+  return { data, headers: res.headers, status: res.status };
 }
 
 export async function apiFetch<T>(
   path: string,
-  options: RequestInit & { skipAuthRefresh?: boolean; includeCsrf?: boolean } = {},
+  options: RequestInit & {
+    skipAuthRefresh?: boolean;
+    includeCsrf?: boolean;
+    allowedStatuses?: number[];
+  } = {},
 ): Promise<T> {
   const { data } = await apiFetchWithHeaders<T>(path, options);
   return data;
 }
 
-export interface SseEvent {
+interface SseEvent {
   event: string;
   data: unknown;
 }
@@ -354,23 +385,38 @@ export async function streamSsePost(
     }
   };
 
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) {
-      buffer += decoder.decode();
-      break;
+  let completed = false;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) {
+        buffer += decoder.decode();
+        buffer = buffer.replaceAll('\r\n', '\n');
+        break;
+      }
+
+      buffer += decoder.decode(value, { stream: true });
+      // Normalize CRLF across chunk boundaries; hold a trailing '\r' until the next chunk.
+      const endsWithCr = buffer.endsWith('\r');
+      const ready = endsWithCr ? buffer.slice(0, -1) : buffer;
+      const normalized = ready.replaceAll('\r\n', '\n');
+      const frames = normalized.split('\n\n');
+      const remainder = frames.pop() ?? '';
+      buffer = endsWithCr ? `${remainder}\r` : remainder;
+
+      for (const frame of frames) {
+        emitFrame(frame);
+      }
     }
 
-    buffer += decoder.decode(value, { stream: true }).replaceAll('\r\n', '\n');
-    const frames = buffer.split('\n\n');
-    buffer = frames.pop() ?? '';
-
-    for (const frame of frames) {
-      emitFrame(frame);
+    if (buffer.trim()) {
+      emitFrame(buffer);
     }
-  }
-
-  if (buffer.trim()) {
-    emitFrame(buffer);
+    completed = true;
+  } finally {
+    if (!completed) {
+      await reader.cancel().catch(() => undefined);
+    }
+    reader.releaseLock();
   }
 }
