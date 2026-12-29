@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { ModalDialog } from '../components/StateViews';
 import { AssistantPage } from '../pages/AssistantPage';
+import { AuditLogsPage } from '../pages/AuditLogsPage';
 import { InventoryPage } from '../pages/InventoryPage';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import {
@@ -345,6 +346,28 @@ describe('Quality & Reliability Regression Tests', () => {
     expect(screen.getByLabelText('SKU')).toHaveFocus();
   });
 
+  it('AuditLogsPage rejects malformed 409 responses instead of showing a fake mismatch banner', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input).includes('/api/audit-logs/verify')) {
+        return jsonResponse({ error: { code: 'CONFLICT', message: 'Proxy conflict' } }, 409);
+      }
+      return jsonResponse({
+        items: [],
+        pagination: { page: 1, pageSize: 20, total: 0, totalPages: 1 },
+      });
+    });
+
+    render(
+      <MemoryRouter>
+        <AuditLogsPage />
+      </MemoryRouter>,
+    );
+
+    await user.click(await screen.findByRole('button', { name: /verify hash chain/i }));
+    expect(await screen.findByText(/unexpected audit verification response/i)).toBeInTheDocument();
+    expect(screen.queryByText(/integrity failure/i)).not.toBeInTheDocument();
+  });
 
   it('streamSsePost clears tokens and fires session-expired on 401 when CSRF cookie is missing', async () => {
     const expiredSpy = vi.fn();

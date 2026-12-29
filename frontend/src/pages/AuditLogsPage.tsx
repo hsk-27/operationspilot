@@ -91,6 +91,9 @@ export function AuditLogsPage() {
       const body = await apiFetch<AuditChainVerificationResponse>('/api/audit-logs/verify', {
         allowedStatuses: [409],
       });
+      if (typeof body?.valid !== 'boolean') {
+        throw new ApiError(409, 'CONFLICT', 'Unexpected audit verification response format.');
+      }
       setVerification(body);
     } catch (err) {
       if (err instanceof ApiError) {
