@@ -1,4 +1,8 @@
-# OperationsPilot
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./frontend/public/logo-wordmark-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="./frontend/public/logo-wordmark-light.svg" />
+  <img alt="OperationsPilot — Inventory and Order Control" src="./frontend/public/logo-wordmark-light.svg" width="360" />
+</picture>
 
 **Inventory, Order Management, and AI-Assisted Operations Platform.**
 
