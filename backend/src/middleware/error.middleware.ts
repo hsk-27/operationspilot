@@ -24,7 +24,7 @@ export function notFoundHandler(req: Request, _res: Response, next: NextFunction
  */
 export function errorHandler(
   err: unknown,
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction,
 ): void {
@@ -63,7 +63,6 @@ export function errorHandler(
       statusCode = 409;
       code = 'CONFLICT';
       message = 'A record with that unique value already exists';
-      details = err.meta?.target;
     } else if (err.code === 'P2025') {
       statusCode = 404;
       code = 'NOT_FOUND';
@@ -97,7 +96,7 @@ export function errorHandler(
     code = 'BAD_REQUEST';
     message = 'JSON request body exceeds maximum allowed size (1 MB)';
   } else if (env.NODE_ENV !== 'test') {
-    logger.error('Unhandled request error', { error: err });
+    logger.error('Unhandled request error', { requestId: req.requestId, error: err });
   }
 
   const body: ErrorEnvelope = {

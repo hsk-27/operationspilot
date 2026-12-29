@@ -11,6 +11,7 @@ export function requestIdMiddleware(req: Request, res: Response, next: NextFunct
   const incoming = req.header('X-Request-Id');
   const requestId =
     incoming && SAFE_REQUEST_ID_REGEX.test(incoming) ? incoming : crypto.randomUUID();
+  req.requestId = requestId;
   res.setHeader('X-Request-Id', requestId);
   next();
 }

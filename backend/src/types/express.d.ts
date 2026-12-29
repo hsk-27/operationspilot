@@ -12,6 +12,7 @@ export interface AuthUser {
 declare global {
   namespace Express {
     interface Request {
+      requestId?: string;
       user?: AuthUser;
       validatedBody?: unknown;
       validatedQuery?: unknown;
