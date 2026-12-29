@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 72" fill="none" role="img" aria-label="OperationsPilot — Inventory and Order Control">
+  <rect x="0" y="0" width="360" height="72" rx="10" fill="#13191E"/>
+  <rect x="10.75" y="10.75" width="50.5" height="50.5" rx="8" fill="#13191E" stroke="#2B3945" stroke-width="1.5"/>
+  <g transform="translate(10 10) scale(0.8125)">
+    <path d="M11 18H29V46H11V18ZM17 24V40H23V24H17Z" fill="#FFFFFF" fill-rule="evenodd"/>
+    <path d="M35 18H53V34H41V46H35V18ZM41 23.5V28.5H47V23.5H41Z" fill="#FFFFFF" fill-rule="evenodd"/>
+    <rect x="35" y="40" width="6" height="6" fill="#2AA8AE"/>
+  </g>
+  <text x="76" y="37" fill="#FFFFFF" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="25" font-weight="700" letter-spacing="-0.6">Operations<tspan fill="#7AD3D7" font-weight="400">Pilot</tspan></text>
+  <text x="77" y="54" fill="#8FA0AD" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="600" letter-spacing="2.1">INVENTORY &amp; ORDER CONTROL</text>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="OperationsPilot">
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="10" fill="#13191E" stroke="#26323C" stroke-width="1.5"/>
+  <path d="M11 18H29V46H11V18ZM17 24V40H23V24H17Z" fill="#FFFFFF" fill-rule="evenodd"/>
+  <path d="M35 18H53V34H41V46H35V18ZM41 23.5V28.5H47V23.5H41Z" fill="#FFFFFF" fill-rule="evenodd"/>
+  <rect x="35" y="40" width="6" height="6" fill="#2AA8AE"/>
+</svg>
