@@ -7,7 +7,13 @@ import { ModalDialog } from '../components/StateViews';
 import { AssistantPage } from '../pages/AssistantPage';
 import { InventoryPage } from '../pages/InventoryPage';
 import { AuthProvider, useAuth } from '../context/AuthContext';
-import { clearAuthTokens, setAuthTokens, streamSsePost } from '../lib/api';
+import {
+  clearAuthTokens,
+  getAccessToken,
+  setAuthTokens,
+  setSessionExpiredHandler,
+  streamSsePost,
+} from '../lib/api';
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -339,4 +345,22 @@ describe('Quality & Reliability Regression Tests', () => {
     expect(screen.getByLabelText('SKU')).toHaveFocus();
   });
 
+
+  it('streamSsePost clears tokens and fires session-expired on 401 when CSRF cookie is missing', async () => {
+    const expiredSpy = vi.fn();
+    setSessionExpiredHandler(expiredSpy);
+    setAuthTokens('expired-access', 'old-csrf', false);
+    document.cookie = 'opspilot_csrf=; Max-Age=0; path=/';
+    // Force missing document.cookie CSRF; readCsrfToken falls back to memoryCsrfToken unless cleared.
+    clearAuthTokens(false);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      jsonResponse({ error: { code: 'UNAUTHORIZED', message: 'Expired' } }, 401),
+    );
+
+    await expect(
+      streamSsePost('/api/ai/ops-assistant', { message: 'hi' }, { onEvent: () => undefined }),
+    ).rejects.toThrow(/Expired/i);
+    expect(expiredSpy).toHaveBeenCalledTimes(1);
+    expect(getAccessToken()).toBeNull();
+  });
 });

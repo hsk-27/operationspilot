@@ -335,6 +335,11 @@ export async function streamSsePost(
   });
 
   if (res.status === 401) {
+    if (!readCsrfToken()) {
+      clearAuthTokens();
+      onSessionExpired?.();
+      throw await parseErrorResponse(res);
+    }
     const refreshed = await tryRefreshAccessToken();
     if (refreshed) {
       headers.set('Authorization', `Bearer ${refreshed}`);
