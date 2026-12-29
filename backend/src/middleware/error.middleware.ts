@@ -4,7 +4,7 @@ import { MulterError } from 'multer';
 import { ZodError } from 'zod';
 import { env } from '../config/env.js';
 import { logger } from '../lib/logger.js';
-import { isAppError, AppError } from '../lib/errors.js';
+import { AppError } from '../lib/errors.js';
 
 interface ErrorEnvelope {
   error: {
@@ -40,7 +40,7 @@ export function errorHandler(
   let message = 'An unexpected server error occurred';
   let details: unknown;
 
-  if (isAppError(err)) {
+  if (err instanceof AppError) {
     statusCode = err.statusCode;
     code = err.code;
     message = err.message;
@@ -78,6 +78,7 @@ export function errorHandler(
       message = 'Database request failed';
     }
   } else if (
+    // Express's JSON body parser attaches status=400 on malformed JSON syntax.
     err instanceof SyntaxError &&
     'status' in err &&
     (err as { status?: number }).status === 400
@@ -86,6 +87,7 @@ export function errorHandler(
     code = 'BAD_REQUEST';
     message = 'Malformed JSON request body';
   } else if (
+    // Express's JSON body parser sets type='entity.too.large' above the 1 MB limit.
     typeof err === 'object' &&
     err !== null &&
     'type' in err &&

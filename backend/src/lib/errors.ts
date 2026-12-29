@@ -34,8 +34,5 @@ export class AppError extends Error {
     this.statusCode = statusCode;
     this.code = code;
     this.details = details;
-    Object.setPrototypeOf(this, AppError.prototype);
   }
 }
-
-export const isAppError = (err: unknown): err is AppError => err instanceof AppError;

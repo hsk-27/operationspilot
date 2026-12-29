@@ -105,12 +105,12 @@ export const aiController = {
       );
     } catch (err) {
       if (!abortController.signal.aborted) {
-        const isAppError = err instanceof AppError;
-        if (!isAppError) {
+        const isKnownError = err instanceof AppError;
+        if (!isKnownError) {
           logger.error('Ops assistant streaming failed unexpectedly', { err });
         }
-        const code = isAppError ? err.code : 'AI_UPSTREAM_ERROR';
-        const message = isAppError ? err.message : 'Ops assistant streaming failed';
+        const code = isKnownError ? err.code : 'AI_UPSTREAM_ERROR';
+        const message = isKnownError ? err.message : 'Ops assistant streaming failed';
         writeSseEvent(res, 'error', { code, message });
       }
     } finally {
