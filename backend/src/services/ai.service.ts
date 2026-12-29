@@ -597,13 +597,21 @@ export const aiService = {
     }
 
     // Never forward client-supplied history as trusted `role: 'model'` turns;
-    // wrap prior turns inside a single delimited user block to prevent spoofing tool outputs.
+    // wrap prior turns inside a nonce-delimited user block and escape closing tags
+    // so injected history cannot break out of the untrusted context boundary.
+    const historyNonce = crypto.randomBytes(8).toString('hex');
     const historyBlock =
       input.history.length > 0
         ? [
-            '<untrusted_prior_context>',
-            ...input.history.map((turn) => `${turn.role.toUpperCase()}: ${turn.text}`),
-            '</untrusted_prior_context>',
+            `<untrusted_prior_context_${historyNonce}>`,
+            ...input.history.map((turn) => {
+              const safeText = turn.text.replaceAll(
+                /<\/untrusted_prior_context/gi,
+                '<\\/untrusted_prior_context',
+              );
+              return `${turn.role.toUpperCase()}: ${safeText}`;
+            }),
+            `</untrusted_prior_context_${historyNonce}>`,
             '',
           ].join('\n')
         : '';
