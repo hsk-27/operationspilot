@@ -32,7 +32,7 @@ const ACTION_OPTIONS = [
   'DATA_PRUNED',
 ];
 
-const ENTITY_OPTIONS = ['', 'Order', 'Product', 'DocumentExtraction', 'User'];
+const ENTITY_OPTIONS = ['', 'Order', 'Product', 'DocumentExtraction', 'User', 'Session', 'System'];
 
 const ACTION_BADGE_TONE: Record<string, 'emerald' | 'blue' | 'amber' | 'teal' | 'red' | 'slate'> = {
   ORDER_CREATED: 'emerald',
