@@ -75,4 +75,5 @@ Every transaction acquires PostgreSQL locks in one consistent order:
 - `src/context/AuthContext.tsx` — In-memory auth session state, cookie-based hydration (only when `opspilot_csrf` exists), `BroadcastChannel` cross-tab sync, `logout`, `logoutAll`.
 - `src/lib/api.ts` — `fetch` wrapper attaching in-memory Bearer token, `credentials: 'include'`, optional `X-CSRF-Token`, Web Locks single-flight refresh, `409` grace retry without false sign-out, and POST-based SSE stream reader.
 - `src/pages/` — `LoginPage` (demo quick-fill gated behind `DEV` / `VITE_SHOW_DEMO_ACCOUNTS=true`), `RegisterPage`, `InventoryPage`, `ExtractionsPage`, `AssistantPage`, `AuditLogsPage`.
-- `src/components/` — `Layout` (accessible responsive nav), `ProtectedRoute`, `Badge`, `StateViews`.
+- `src/components/` — `Layout` (brand mark, desktop rail, mobile header/nav), `AuthShell`, `CheckoutPanel`, `OrdersTable`, `InventoryModals`, `ErrorBoundary`, `ProtectedRoute`, `Badge`, `StateViews`.
+- `src/lib/useMediaQuery.ts` — Reactive media-query hooks mounting only the active desktop/mobile branch.
