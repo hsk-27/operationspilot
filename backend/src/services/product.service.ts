@@ -9,6 +9,8 @@ import type {
   ListProductsQuery,
 } from '../validators/product.validator.js';
 
+const MAX_PG_INT4 = 2_147_483_647;
+
 export const productService = {
   async list(query: ListProductsQuery) {
     const { items, total, summary } = await productRepository.findManyPaginated(query);
@@ -83,6 +85,13 @@ export const productService = {
             delta: input.delta,
             resultingStock: newStock,
           },
+        );
+      }
+      if (newStock > MAX_PG_INT4) {
+        throw new AppError(
+          400,
+          'BAD_REQUEST',
+          `Adjustment exceeds maximum supported stock (${MAX_PG_INT4})`,
         );
       }
 
