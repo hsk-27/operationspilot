@@ -47,10 +47,12 @@ export function generateCsrfToken(): string {
   return crypto.randomBytes(24).toString('base64url');
 }
 
+const DEFAULT_REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
+
 export function parseDurationToMs(duration: string): number {
   const match = /^(\d+)(ms|s|m|h|d|w|y)$/.exec(duration);
   if (!match) {
-    return 7 * 24 * 60 * 60 * 1000;
+    return DEFAULT_REFRESH_MS;
   }
   const value = Number(match[1]);
   const unit = match[2];
@@ -70,7 +72,7 @@ export function parseDurationToMs(duration: string): number {
     case 'y':
       return value * 365 * 24 * 60 * 60 * 1000;
     default:
-      return 7 * 24 * 60 * 60 * 1000;
+      return DEFAULT_REFRESH_MS;
   }
 }
 
