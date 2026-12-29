@@ -12,8 +12,9 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, ErrorBound
     return { hasError: true };
   }
 
-  public override componentDidCatch(_error: Error, _info: ErrorInfo): void {
-    // Error details intentionally omitted from UI to avoid exposing internals.
+  public override componentDidCatch(error: Error, info: ErrorInfo): void {
+    // Log diagnostics for developers while omitting internals from the UI.
+    console.error('ErrorBoundary caught render error:', error, info);
   }
 
   public override render(): ReactNode {
@@ -46,7 +47,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, ErrorBound
             </button>
             <button
               type="button"
-              onClick={() => window.location.assign('/inventory')}
+              onClick={() => window.location.reload()}
               className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md bg-accent px-4 text-xs font-semibold text-white hover:bg-accent-hover"
             >
               <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
