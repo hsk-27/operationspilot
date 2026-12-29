@@ -47,7 +47,7 @@ export function InventoryPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [summary, setSummary] = useState<InventorySummary | null>(null);
   const [pagination, setPagination] = useState<Pagination | null>(null);
-  const [allProductsForCart, setAllProductsForCart] = useState<Product[]>([]);
+  const [knownProducts, setKnownProducts] = useState<Map<string, Product>>(() => new Map());
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [lowStockOnly, setLowStockOnly] = useState(false);
@@ -106,6 +106,15 @@ export function InventoryPage() {
     };
   }, []);
 
+  const mergeKnownProducts = useCallback((incoming: Product[]) => {
+    setKnownProducts((prev) => {
+      const next = new Map(prev);
+      for (const item of incoming) {
+        next.set(item.id, item);
+      }
+      return next;
+    });
+  }, []);
 
   const fetchProducts = useCallback(async () => {
     const reqId = ++productsReqSeq.current;
@@ -122,6 +131,7 @@ export function InventoryPage() {
       const paged = await apiFetch<ProductsListResponse>(`/api/products?${params.toString()}`);
       if (reqId !== productsReqSeq.current) return;
       setProducts(paged.items);
+      mergeKnownProducts(paged.items);
       setPagination(paged.pagination);
       setSummary(paged.summary);
     } catch (err) {
@@ -143,7 +153,7 @@ export function InventoryPage() {
     try {
       const catalog = await apiFetch<ProductsListResponse>('/api/products?page=1&pageSize=100');
       if (reqId !== catalogReqSeq.current) return;
-      setAllProductsForCart(catalog.items);
+      mergeKnownProducts(catalog.items);
     } catch (err) {
       if (reqId !== catalogReqSeq.current) return;
       // Surface catalog lookup errors so cart labels/totals never fail silently.
@@ -205,6 +215,7 @@ export function InventoryPage() {
   function addToCart(product: Product) {
     setCheckoutSuccess(null);
     setCheckoutError(null);
+    mergeKnownProducts([product]);
     setCart((prev) => {
       const existing = prev.find((item) => item.productId === product.id);
       if (existing) {
@@ -231,10 +242,7 @@ export function InventoryPage() {
     setCart((prev) => prev.filter((item) => item.productId !== productId));
   }
 
-  const cartProductsById = useMemo(
-    () => new Map(allProductsForCart.map((p) => [p.id, p])),
-    [allProductsForCart],
-  );
+  const cartProductsById = knownProducts;
   const estimatedTotalCents = useMemo(
     () =>
       cart.reduce((sum, item) => {
