@@ -126,6 +126,18 @@ describe('Unit Tests (No Database Required)', () => {
     expect(parsed.flags.some((f) => f.startsWith('TOTAL_MISMATCH:'))).toBe(true);
   });
 
+  it('buildMockExtractionJson parses single-line flattened PDF text without misreading invoice # as SKU', () => {
+    const raw = buildMockExtractionJson(
+      'Vendor: PDF E2E Parts Invoice #: INV-E2E-PDF SKU-02 Qty: 1 $55.00 Total Amount: $55.00',
+    );
+    const parsed = documentExtractionOutputSchema.parse(JSON.parse(raw));
+    expect(parsed.vendor).toBe('PDF E2E Parts');
+    expect(parsed.invoiceNumber).toBe('INV-E2E-PDF');
+    expect(parsed.lineItems).toEqual([{ sku: 'SKU-02', qty: 1, unitPrice: 55 }]);
+    expect(parsed.totalAmount).toBe(55);
+    expect(parsed.flags.some((f) => f.startsWith('TOTAL_MISMATCH:'))).toBe(false);
+  });
+
   it('buildMockExtractionJson never fabricates missing vendor, invoice number, items, or totals', () => {
     const raw = buildMockExtractionJson('Random unstructured memo with no invoice fields at all.');
     const parsed = documentExtractionOutputSchema.parse(JSON.parse(raw));

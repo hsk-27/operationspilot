@@ -10,7 +10,8 @@ export const documentExtractionOutputSchema = z.object({
   vendor: z.string().trim().min(1).max(200).nullable(),
   invoiceNumber: z.string().trim().min(1).max(120).nullable(),
   lineItems: z.array(extractedLineItemSchema).max(500).default([]),
-  totalAmount: z.number().nonnegative('totalAmount cannot be negative').max(100_000_000_000).nullable(),
+  // Matches PostgreSQL DocumentExtraction.totalAmount @db.Decimal(12, 2) max.
+  totalAmount: z.number().nonnegative('totalAmount cannot be negative').max(9_999_999_999.99).nullable(),
   flags: z.array(z.string().trim().min(1).max(200)).max(50).default([]),
 });
 
