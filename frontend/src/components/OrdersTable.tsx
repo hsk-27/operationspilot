@@ -234,6 +234,7 @@ export function OrdersTable({
                 const canFulfill = order.status === 'CONFIRMED';
                 const canCancel = order.status === 'PENDING' || order.status === 'CONFIRMED';
                 const isUpdating = updatingOrderIds.has(order.id);
+                const isExpanded = expandedOrderId === order.id;
 
                 return (
                   <li key={order.id} className="space-y-2.5 p-4">
@@ -256,6 +257,47 @@ export function OrdersTable({
                         {formatCents(order.totalCents)}
                       </span>
                     </div>
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      onClick={() => onToggleExpand(isExpanded ? null : order.id)}
+                      className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-line-strong bg-surface-hover px-2.5 text-[11px] font-semibold text-ink-secondary"
+                    >
+                      {isExpanded ? (
+                        <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
+                      ) : (
+                        <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
+                      )}
+                      {isExpanded ? 'Hide details' : 'Details'}
+                    </button>
+                    {isExpanded ? (
+                      <div className="space-y-2 rounded-md border border-line bg-surface-hover p-3 text-xs text-ink-secondary">
+                        <div className="flex flex-wrap justify-between gap-1">
+                          <span>
+                            By <strong className="text-ink">{order.user.name}</strong> ({order.user.role})
+                          </span>
+                          <span className="font-mono text-[10px] text-ink-muted">ID: {order.id.slice(0, 8)}</span>
+                        </div>
+                        {order.notes ? (
+                          <p>
+                            <strong className="text-ink">Notes:</strong> {order.notes}
+                          </p>
+                        ) : null}
+                        <ul className="divide-y divide-line/60 rounded border border-line bg-surface">
+                          {order.items.map((item) => (
+                            <li key={item.id} className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-[11px]">
+                              <span className="min-w-0 truncate">
+                                <span className="font-mono font-semibold text-ink">{item.skuSnapshot}</span>{' '}
+                                ×{item.quantity} ({formatCents(item.unitPriceCents)})
+                              </span>
+                              <span className="shrink-0 font-mono font-semibold text-ink">
+                                {formatCents(item.lineTotalCents)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
                     {canManage && (canFulfill || canCancel) ? (
                       <div className="flex gap-2 pt-1">
                         {canFulfill ? (
