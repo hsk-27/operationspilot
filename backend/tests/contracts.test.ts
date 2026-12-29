@@ -109,5 +109,10 @@ describe('API & Schema Contract Parity (No Database Required)', () => {
     const csrfRes = await request(app).post('/api/auth/refresh');
     expect(csrfRes.status).toBe(403);
     expect(errorEnvelopeSchema.parse(csrfRes.body).error.code).toBe('CSRF_REJECTED');
+
+    const docsJsonRes = await request(app).get('/api/docs.json');
+    expect(docsJsonRes.status).toBe(200);
+    expect(docsJsonRes.headers['content-security-policy']).toContain("default-src 'none'");
+    expect(notFoundRes.headers['content-security-policy']).toContain("default-src 'none'");
   });
 });

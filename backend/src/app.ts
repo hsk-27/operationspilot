@@ -48,12 +48,25 @@ function createApp() {
 
   app.use(requestIdMiddleware);
 
-  app.use(
-    helmet({
-      // Swagger UI uses inline scripts/styles on /api/docs.
-      contentSecurityPolicy: false,
-    }),
-  );
+  const apiHelmet = helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+      },
+    },
+  });
+  const docsHelmet = helmet({
+    // Swagger UI requires inline scripts/styles on /api/docs.
+    contentSecurityPolicy: false,
+  });
+  app.use((req, res, next) => {
+    if (req.path === '/api/docs' || req.path.startsWith('/api/docs/')) {
+      docsHelmet(req, res, next);
+      return;
+    }
+    apiHelmet(req, res, next);
+  });
 
   app.use(
     cors({
