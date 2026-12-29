@@ -18,7 +18,7 @@ const DEMO_ACCOUNTS = [
 ] as const;
 
 export function LoginPage() {
-  const { login, user, loading } = useAuth();
+  const { login, user, loading, authNotice, clearAuthNotice } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const rawFrom = (location.state as { from?: string } | null)?.from;
@@ -101,6 +101,16 @@ export function LoginPage() {
             </span>
           ) : null}
         </div>
+
+        {authNotice && !error ? (
+          <div className="mt-4">
+            <ErrorBanner
+              title="Session notice"
+              message={authNotice}
+              onDismiss={clearAuthNotice}
+            />
+          </div>
+        ) : null}
 
         {error ? (
           <div className="mt-4">

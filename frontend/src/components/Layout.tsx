@@ -275,6 +275,18 @@ export function Layout() {
               <button
                 type="button"
                 disabled={loggingOut}
+                onClick={() => void handleLogout(true)}
+                aria-label="Sign out from all devices"
+                title="Sign out from all devices"
+                className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-md border border-rail-border bg-rail-raised text-rail-muted hover:border-[#f87171]/60 hover:text-[#fca5a5] disabled:opacity-50"
+              >
+                <ShieldOff aria-hidden="true" className="h-4 w-4" />
+              </button>
+            ) : null}
+            {user ? (
+              <button
+                type="button"
+                disabled={loggingOut}
                 onClick={() => void handleLogout(false)}
                 aria-label="Sign out"
                 title="Sign out"

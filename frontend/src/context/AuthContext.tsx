@@ -23,6 +23,8 @@ import type { AuthResponse, Role, User } from '../types/api';
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
+  authNotice: string | null;
+  clearAuthNotice: () => void;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -35,6 +37,11 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
+
+  const clearAuthNotice = useCallback(() => {
+    setAuthNotice(null);
+  }, []);
 
   const handleSessionExpired = useCallback(() => {
     setUser(null);
@@ -89,10 +96,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
         const res = await apiFetch<{ user: User }>('/api/auth/me', { skipAuthRefresh: true });
-        if (active) setUser(res.user);
-      } catch {
-        clearAuthTokens(false);
-        if (active) setUser(null);
+        if (active && getAccessToken() === refreshed) setUser(res.user);
+      } catch (err: unknown) {
+        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+          clearAuthTokens(false);
+          if (active) setUser(null);
+        } else if (active) {
+          setAuthNotice('Unable to verify session due to a temporary server or network error.');
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -109,6 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({ email, password }),
       skipAuthRefresh: true,
     });
+    setAuthNotice(null);
     setAuthTokens(res.accessToken, res.csrfToken);
     setUser(res.user);
   }, []);
@@ -119,6 +131,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({ name, email, password }),
       skipAuthRefresh: true,
     });
+    setAuthNotice(null);
     setAuthTokens(res.accessToken, res.csrfToken);
     setUser(res.user);
   }, []);
@@ -129,8 +142,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         method: 'POST',
         includeCsrf: true,
       });
-    } catch {
-      // Clear local auth state even if session was already revoked server-side.
+      setAuthNotice(null);
+    } catch (err: unknown) {
+      if (!(err instanceof ApiError && err.status === 401)) {
+        setAuthNotice(
+          'Signed out locally, but the server session cookie could not be revoked. Retry signing out when online.',
+        );
+      }
     } finally {
       clearAuthTokens();
       setUser(null);
@@ -143,8 +161,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         method: 'POST',
         includeCsrf: true,
       });
-    } catch {
-      // Clear local auth state even if session was already revoked server-side.
+      setAuthNotice(null);
+    } catch (err: unknown) {
+      if (!(err instanceof ApiError && err.status === 401)) {
+        setAuthNotice(
+          'Signed out locally, but not all server sessions could be revoked. Retry when online.',
+        );
+      }
     } finally {
       clearAuthTokens();
       setUser(null);
@@ -157,8 +180,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, loading, login, register, logout, logoutAll, hasRole }),
-    [user, loading, login, register, logout, logoutAll, hasRole],
+    () => ({ user, loading, authNotice, clearAuthNotice, login, register, logout, logoutAll, hasRole }),
+    [user, loading, authNotice, clearAuthNotice, login, register, logout, logoutAll, hasRole],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
