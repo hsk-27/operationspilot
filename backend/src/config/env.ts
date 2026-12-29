@@ -26,7 +26,55 @@ function containsPlaceholder(value: string): boolean {
 }
 
 function hasSufficientEntropy(value: string): boolean {
-  return new Set(value).size >= 12;
+  if (new Set(value).size < 12) {
+    return false;
+  }
+  // Reject repeated chunks such as "abcdefghijkl".repeat(3).
+  return !/^(.{1,24})\1+$/.test(value);
+}
+
+// Validates postgres:// or postgresql:// scheme, optional credentials (allowing
+// unescaped characters such as `#` used in test/dev passwords), host, port, and path.
+const POSTGRES_URL_REGEX =
+  /^postgres(?:ql)?:\/\/(?:[^\s]*@)?(?:\[[^\]]+\]|[A-Za-z0-9._-]+)(?::\d{1,5})?(?:\/[^\s?]*)?(?:\?[^\s]*)?$/i;
+
+function isValidPostgresUrl(raw: string): boolean {
+  return POSTGRES_URL_REGEX.test(raw);
+}
+
+function durationToMs(duration: string): number {
+  const match = /^(\d+)(ms|s|m|h|d|w|y)$/.exec(duration);
+  if (!match) {
+    return Number.NaN;
+  }
+  const value = Number(match[1]);
+  switch (match[2]) {
+    case 'ms':
+      return value;
+    case 's':
+      return value * 1000;
+    case 'm':
+      return value * 60 * 1000;
+    case 'h':
+      return value * 60 * 60 * 1000;
+    case 'd':
+      return value * 24 * 60 * 60 * 1000;
+    case 'w':
+      return value * 7 * 24 * 60 * 60 * 1000;
+    case 'y':
+      return value * 365 * 24 * 60 * 60 * 1000;
+    default:
+      return Number.NaN;
+  }
+}
+
+function isLoopbackOrigin(origin: string): boolean {
+  try {
+    const { hostname } = new URL(origin);
+    return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+  } catch {
+    return false;
+  }
 }
 
 function isValidHttpOrigin(origin: string): boolean {
@@ -109,7 +157,34 @@ const envSchema = z
       });
     }
 
+    if (!isValidPostgresUrl(data.DATABASE_URL)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DATABASE_URL'],
+        message: 'DATABASE_URL must be a valid postgres:// or postgresql:// URL',
+      });
+    }
+
+    const accessMs = durationToMs(data.JWT_ACCESS_EXPIRES_IN);
+    if (!Number.isFinite(accessMs) || accessMs < 60_000 || accessMs > 30 * 24 * 60 * 60 * 1000) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['JWT_ACCESS_EXPIRES_IN'],
+        message: 'JWT_ACCESS_EXPIRES_IN must be between 1m and 30d',
+      });
+    }
+
+    const refreshMs = durationToMs(data.JWT_REFRESH_EXPIRES_IN);
+    if (!Number.isFinite(refreshMs) || refreshMs < 60 * 60_000 || refreshMs > 90 * 24 * 60 * 60 * 1000) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['JWT_REFRESH_EXPIRES_IN'],
+        message: 'JWT_REFRESH_EXPIRES_IN must be between 1h and 90d',
+      });
+    }
+
     if (data.NODE_ENV === 'production') {
+      const effectiveCookieSecure = data.COOKIE_SECURE ?? true;
       // Fail closed on placeholder or weak JWT secrets before the server accepts traffic.
       for (const secretKey of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'] as const) {
         if (containsPlaceholder(data[secretKey])) {
@@ -146,6 +221,12 @@ const envSchema = z
             code: 'custom',
             path: ['CORS_ORIGIN'],
             message: `Invalid CORS origin "${origin}" (expected exact scheme://host[:port])`,
+          });
+        } else if (effectiveCookieSecure && origin.startsWith('http://') && !isLoopbackOrigin(origin)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['CORS_ORIGIN'],
+            message: `Non-loopback CORS origin "${origin}" must use https:// when COOKIE_SECURE=true`,
           });
         }
       }

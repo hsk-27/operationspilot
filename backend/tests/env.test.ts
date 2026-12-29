@@ -98,5 +98,50 @@ describe('Environment Configuration Fail-Closed Validation', () => {
         JWT_ACCESS_EXPIRES_IN: '15minutes',
       }),
     ).toThrow(/valid duration/);
+
+    expect(() =>
+      parseEnv({
+        ...VALID_PROD_BASE,
+        JWT_ACCESS_EXPIRES_IN: '0s',
+      }),
+    ).toThrow(/between 1m and 30d/);
+
+    expect(() =>
+      parseEnv({
+        ...VALID_PROD_BASE,
+        JWT_REFRESH_EXPIRES_IN: '999999y',
+      }),
+    ).toThrow(/between 1h and 90d/);
+  });
+
+  it('rejects invalid DATABASE_URL, repeated-pattern JWT secrets, and non-loopback http CORS with COOKIE_SECURE=true', () => {
+    expect(() =>
+      parseEnv({
+        ...VALID_PROD_BASE,
+        DATABASE_URL: 'not-even-a-url',
+      }),
+    ).toThrow(/valid postgres/);
+
+    expect(() =>
+      parseEnv({
+        ...VALID_PROD_BASE,
+        JWT_ACCESS_SECRET: 'abcdefghijklabcdefghijklabcdefghijkl',
+      }),
+    ).toThrow(/insufficient character variety/);
+
+    expect(() =>
+      parseEnv({
+        ...VALID_PROD_BASE,
+        CORS_ORIGIN: 'http://insecure.example.com',
+      }),
+    ).toThrow(/must use https:\/\//);
+
+    // Loopback http origin remains allowed so CI production config checks stay valid.
+    expect(
+      parseEnv({
+        ...VALID_PROD_BASE,
+        CORS_ORIGIN: 'http://localhost:5173',
+      }).ALLOWED_ORIGINS,
+    ).toEqual(['http://localhost:5173']);
   });
 });
