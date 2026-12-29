@@ -505,7 +505,7 @@ export function InventoryPage() {
           <div className="border-l border-line p-4 sm:border-l-0 sm:px-5">
             <div className="flex items-center gap-1.5 text-xs font-medium text-ink-muted">
               <span aria-hidden="true" className="h-2 w-2 rounded-full bg-warn" />
-              Low stock
+              Low stock (incl. out)
             </div>
             <div
               className={`mt-1 font-mono text-2xl font-semibold tabular-nums ${
