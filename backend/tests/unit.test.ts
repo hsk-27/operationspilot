@@ -18,6 +18,7 @@ import { createRateLimiter } from '../src/middleware/rateLimit.middleware.js';
 import { env } from '../src/config/env.js';
 import type { Request, Response } from 'express';
 import { createProductSchema } from '../src/validators/product.validator.js';
+import { registerSchema } from '../src/validators/auth.validator.js';
 import {
   createOrderSchema,
   idempotencyKeyHeaderSchema,
@@ -180,6 +181,23 @@ describe('Unit Tests (No Database Required)', () => {
     expect(createOrderSchema.safeParse({ items: [] }).success).toBe(false);
     expect(updateOrderStatusSchema.safeParse({ status: 'PENDING' }).success).toBe(false);
     expect(updateOrderStatusSchema.safeParse({ status: 'FULFILLED' }).success).toBe(true);
+
+    expect(
+      registerSchema.safeParse({
+        name: 'Long Password User',
+        email: 'long@example.com',
+        password: 'a'.repeat(73),
+      }).success,
+    ).toBe(false);
+    expect(
+      registerSchema.safeParse({
+        name: 'Emoji Password User',
+        email: 'emoji@example.com',
+        password: '🔒'.repeat(19),
+      }).success,
+    ).toBe(false);
+  });
+
   it('buildMockExtractionJson ignores Sub Total and trailing unit counts when parsing totals', () => {
     const subTotalOnly = documentExtractionOutputSchema.parse(
       JSON.parse(
