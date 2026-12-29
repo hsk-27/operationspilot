@@ -45,6 +45,13 @@ export function ExtractionsPage() {
   const [historyPage, setHistoryPage] = useState(1);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   async function copyExtractionJson(ext: DocumentExtraction) {
     try {
@@ -62,7 +69,8 @@ export function ExtractionsPage() {
         ),
       );
       setCopiedJson(true);
-      setTimeout(() => setCopiedJson(false), 1500);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopiedJson(false), 1500);
     } catch {
       // Clipboard API unavailable.
     }

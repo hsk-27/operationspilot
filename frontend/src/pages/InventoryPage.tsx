@@ -98,6 +98,14 @@ export function InventoryPage() {
   const productsReqSeq = useRef(0);
   const catalogReqSeq = useRef(0);
   const ordersReqSeq = useRef(0);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
 
   const fetchProducts = useCallback(async () => {
     const reqId = ++productsReqSeq.current;
@@ -417,7 +425,8 @@ export function InventoryPage() {
     try {
       await navigator.clipboard.writeText(orderNumber);
       setCopiedOrderNum(true);
-      setTimeout(() => setCopiedOrderNum(false), 1800);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopiedOrderNum(false), 1800);
     } catch {
       // Clipboard API unavailable.
     }

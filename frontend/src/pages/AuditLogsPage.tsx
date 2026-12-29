@@ -59,12 +59,23 @@ export function AuditLogsPage() {
   const [verifying, setVerifying] = useState(false);
   const [verification, setVerification] = useState<AuditChainVerificationResponse | null>(null);
   const [copiedHash, setCopiedHash] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   async function copyHash(id: string, value: string) {
     try {
       await navigator.clipboard.writeText(value);
       setCopiedHash(id);
-      setTimeout(() => setCopiedHash((prev) => (prev === id ? null : prev)), 1500);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(
+        () => setCopiedHash((prev) => (prev === id ? null : prev)),
+        1500,
+      );
     } catch {
       // Clipboard API unavailable.
     }

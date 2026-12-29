@@ -107,12 +107,17 @@ export function AssistantPage() {
   const abortRef = useRef<AbortController | null>(null);
   const inFlightRef = useRef(false);
   const endRef = useRef<HTMLDivElement | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
 
   async function copyMessage(id: string, text: string) {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedId(id);
-      setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1500);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(
+        () => setCopiedId((prev) => (prev === id ? null : prev)),
+        1500,
+      );
     } catch {
       // Clipboard API unavailable.
     }
@@ -126,6 +131,7 @@ export function AssistantPage() {
   useEffect(() => {
     return () => {
       abortRef.current?.abort();
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
     };
   }, []);
 
