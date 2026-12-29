@@ -91,7 +91,7 @@ export interface OrdersListResponse {
   pagination: Pagination;
 }
 
-export interface ExtractedLineItem {
+interface ExtractedLineItem {
   sku: string;
   qty: number;
   unitPrice: number;
