@@ -30,7 +30,7 @@ function buildMinimalPdfBuffer(text: string): Buffer {
 async function loginViaForm(page: import('@playwright/test').Page, email: string, password: string) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: /^Sign in$/i }).click();
   await expect(page).toHaveURL(/\/inventory$/);
   await expect(page.getByRole('heading', { name: /Inventory & Checkout/i })).toBeVisible();
@@ -44,7 +44,7 @@ test.describe('OperationsPilot End-to-End', () => {
     await page.goto('/register');
     await page.getByLabel(/Full name/i).fill('E2E Viewer');
     await page.getByLabel(/Email/i).fill(email);
-    await page.getByLabel(/Password/i).fill('ViewerE2EPass123!');
+    await page.getByLabel('Password', { exact: true }).fill('ViewerE2EPass123!');
     await page.getByRole('button', { name: /Register/i }).click();
 
     await expect(page).toHaveURL(/\/inventory$/);
@@ -64,7 +64,7 @@ test.describe('OperationsPilot End-to-End', () => {
     await expect(page.getByText(/Access restricted/i)).toBeVisible();
 
     // Sign out and confirm protected route redirects back to /login.
-    await page.getByRole('button', { name: /Sign out/i }).click();
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page).toHaveURL(/\/login$/);
     await page.goto('/inventory');
     await expect(page).toHaveURL(/\/login$/);
@@ -85,7 +85,7 @@ test.describe('OperationsPilot End-to-End', () => {
     await expect(tab2.getByRole('heading', { name: /Inventory & Checkout/i })).toBeVisible();
 
     // Logging out in tab1 must propagate via BroadcastChannel and redirect tab2 to /login.
-    await tab1.getByRole('button', { name: /Sign out/i }).click();
+    await tab1.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(tab1).toHaveURL(/\/login$/);
     await expect(tab2).toHaveURL(/\/login$/);
   });
