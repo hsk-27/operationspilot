@@ -66,6 +66,7 @@ export function InventoryPage() {
   const [updatingOrderIds, setUpdatingOrderIds] = useState<Set<string>>(() => new Set());
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
+  const [cancelError, setCancelError] = useState<FormErrorState | null>(null);
 
   // Stock adjustment modal
   const [adjustTarget, setAdjustTarget] = useState<Product | null>(null);
@@ -391,12 +392,17 @@ export function InventoryPage() {
           : `Order ${order.orderNumber} marked as FULFILLED.`,
       );
       setCancelTarget(null);
+      setCancelError(null);
       await Promise.all([fetchOrders(), fetchProducts(), fetchCatalog()]);
     } catch (err) {
-      if (err instanceof ApiError) {
-        setOrdersError({ code: err.code, message: err.message });
+      const nextErr: FormErrorState =
+        err instanceof ApiError
+          ? { code: err.code, message: err.message }
+          : { message: 'Failed to update order status.' };
+      if (nextStatus === 'CANCELLED') {
+        setCancelError(nextErr);
       } else {
-        setOrdersError({ message: 'Failed to update order status.' });
+        setOrdersError(nextErr);
       }
     } finally {
       setUpdatingOrderIds((prev) => {
@@ -832,7 +838,10 @@ export function InventoryPage() {
         }}
         onToggleExpand={setExpandedOrderId}
         onFulfill={(order) => void handleOrderStatusChange(order, 'FULFILLED')}
-        onRequestCancel={setCancelTarget}
+        onRequestCancel={(order) => {
+          setCancelError(null);
+          setCancelTarget(order);
+        }}
         onPageChange={setOrdersPage}
       />
 
@@ -876,8 +885,12 @@ export function InventoryPage() {
         <CancelOrderModal
           order={cancelTarget}
           busy={updatingOrderIds.has(cancelTarget.id)}
+          error={cancelError}
           onConfirm={() => void handleOrderStatusChange(cancelTarget, 'CANCELLED')}
-          onClose={() => setCancelTarget(null)}
+          onClose={() => {
+            setCancelError(null);
+            setCancelTarget(null);
+          }}
         />
       ) : null}
     </div>

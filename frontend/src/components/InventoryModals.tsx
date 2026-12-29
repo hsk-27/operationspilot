@@ -297,11 +297,13 @@ export function StockAdjustModal({
 export function CancelOrderModal({
   order,
   busy,
+  error,
   onConfirm,
   onClose,
 }: {
   order: Order;
   busy: boolean;
+  error?: FormErrorState | null;
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -312,6 +314,7 @@ export function CancelOrderModal({
       onClose={onClose}
     >
       <div className="space-y-4 text-sm text-ink-secondary">
+        {error ? <ErrorBanner code={error.code} message={error.message} /> : null}
         <p className="leading-relaxed">
           Cancelling this <strong className="text-ink">{order.status}</strong> order ({formatCents(order.totalCents)}) will atomically restore the reserved units back into inventory stock and record a hash-chained audit entry.
         </p>
