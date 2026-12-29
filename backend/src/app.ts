@@ -27,7 +27,18 @@ async function checkDatabaseWithTimeout(timeoutMs = 2000): Promise<void> {
   }
 }
 
-export function createApp() {
+const FAVICON_DATA_URI =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">' +
+      '<rect width="64" height="64" rx="10" fill="#13191E"/>' +
+      '<path d="M11 18H29V46H11V18ZM17 24V40H23V24H17Z" fill="#FFFFFF" fill-rule="evenodd"/>' +
+      '<path d="M35 18H53V34H41V46H35V18ZM41 23.5V28.5H47V23.5H41Z" fill="#FFFFFF" fill-rule="evenodd"/>' +
+      '<rect x="35" y="40" width="6" height="6" fill="#2AA8AE"/>' +
+      '</svg>',
+  );
+
+function createApp() {
   const app = express();
   app.disable('x-powered-by');
   if (env.TRUST_PROXY_HOPS > 0) {
@@ -85,7 +96,14 @@ export function createApp() {
   app.get('/api/docs.json', (_req, res) => {
     res.status(200).json(openApiSpec);
   });
-  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
+  app.use(
+    '/api/docs',
+    swaggerUi.serve,
+    swaggerUi.setup(openApiSpec, {
+      customSiteTitle: 'OperationsPilot API Docs',
+      customfavIcon: FAVICON_DATA_URI,
+    }),
+  );
 
   app.use('/api/auth', authRouter);
   app.use('/api/products', productRouter);
