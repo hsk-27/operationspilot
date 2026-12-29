@@ -231,7 +231,7 @@ export function AuditLogsPage() {
               type="button"
               onClick={() => void copyHash('head', verification.headHash)}
               title="Copy full head hash"
-              className={`inline-flex min-h-[32px] items-center gap-1.5 rounded border bg-surface px-2.5 font-mono text-[11px] font-medium ${
+              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded border bg-surface px-2.5 font-mono text-[11px] font-medium sm:min-h-[32px] ${
                 verification.valid
                   ? 'border-ok-border text-ok hover:bg-ok/5'
                   : 'border-danger-border text-danger hover:bg-danger/5'
