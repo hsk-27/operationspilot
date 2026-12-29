@@ -165,7 +165,11 @@ export function ExtractionsPage() {
       if (uploadedFile) {
         setSelectedFile((prev) => (prev === uploadedFile ? null : prev));
       }
-      await fetchHistory();
+      if (historyPage !== 1) {
+        setHistoryPage(1);
+      } else {
+        await fetchHistory();
+      }
     } catch (err) {
       if (err instanceof ApiError) {
         setError({ code: err.code, message: err.message, details: err.details });
