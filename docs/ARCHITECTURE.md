@@ -21,7 +21,7 @@ flowchart LR
 
 ## Backend Layer Responsibilities
 
-- `src/config/env.ts` — Zod startup validation (`parseEnv`); fails closed in `NODE_ENV=production` on missing, weak, duplicated, or placeholder secrets, wildcard CORS, or invalid durations.
+- `src/config/env.ts` — Zod startup validation (`parseEnv`); fails closed in `NODE_ENV=production` on missing, weak, duplicated, or placeholder secrets, `COOKIE_SECURE=false`, wildcard CORS, or invalid durations.
 - `src/routes/` — Express 5 routers applying per-route rate limiters, `authenticate`, `requireRoles(...allowedRoles)`, `requireCsrfProtection`, `documentUpload`, and Zod validation middleware.
 - `src/controllers/` — Thin HTTP adapters mapping validated inputs and `req.user` to service calls, cookies, SSE frames, and status codes.
 - `src/services/` — Domain logic, transactions, state machines, auth session rotation, PDF/TXT validation, AI extraction, and allowlisted read-only assistant tool loop.
@@ -33,7 +33,7 @@ flowchart LR
 
 ### Authentication & Session Lifecycle
 - Access tokens are short-lived JWTs (`15m` default) held strictly in frontend JS memory (never `localStorage` or `sessionStorage`).
-- Refresh tokens are rotating JWTs (`7d` default) stored as `HttpOnly`, `SameSite=Lax`, `Path=/api/auth` cookies (`COOKIE_SECURE` defaults to `true` in production and `false` in development/test). Only SHA-256 digests (`refreshTokenHash`, `prevRefreshTokenHash`) are persisted in PostgreSQL `Session`.
+- Refresh tokens are rotating JWTs (`7d` default) stored as `HttpOnly`, `SameSite=Lax`, `Path=/api/auth` cookies (`NODE_ENV=production` strictly requires `COOKIE_SECURE=true`; local `development`/`test` default to `false`). Only SHA-256 digests (`refreshTokenHash`, `prevRefreshTokenHash`) are persisted in PostgreSQL `Session`.
 - Every protected request checks both `User.tokenVersion` and the backing `Session` row (`revokedAt IS NULL && expiresAt > NOW()`).
 - State-changing cookie endpoints (`/api/auth/refresh`, `/api/auth/logout`, `/api/auth/logout-all`) require `requireCsrfProtection`: Origin/Referer allowlist check (when header is present) + constant-time double-submit match between `opspilot_csrf` cookie and `X-CSRF-Token` header.
 - Concurrent multi-tab refresh coordination uses Web Locks (`navigator.locks`) + `BroadcastChannel` client-side, plus a `5_000ms` server-side grace window on `prevRefreshTokenHash` returning `409 REFRESH_IN_PROGRESS` (never issuing a duplicate token and never falsely revoking an active session). Late/unrecognized replays revoke the session and commit a `REFRESH_TOKEN_REUSE_DETECTED` audit entry before returning `401`.

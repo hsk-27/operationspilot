@@ -37,7 +37,9 @@ services:
     cap_drop:
       - ALL
     environment:
-      NODE_ENV: production
+      # Local/demo HTTP Compose defaults to development so COOKIE_SECURE=false stays valid.
+      # Use docker-compose.prod.yml to enforce NODE_ENV=production and COOKIE_SECURE=true.
+      NODE_ENV: ${NODE_ENV:-development}
       PORT: 4000
       DATABASE_URL: postgresql://${POSTGRES_USER:-opspilot}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@postgres:5432/${POSTGRES_DB:-operations_pilot}?schema=public
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET must be set in .env}
@@ -46,7 +48,7 @@ services:
       JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-7d}
       JWT_ISSUER: ${JWT_ISSUER:-operations-pilot}
       JWT_AUDIENCE: ${JWT_AUDIENCE:-operations-pilot-api}
-      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
       COOKIE_SAME_SITE: ${COOKIE_SAME_SITE:-lax}
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}

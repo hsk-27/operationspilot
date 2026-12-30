@@ -58,7 +58,7 @@ For deeper technical details, see:
 
 ### Authentication, Sessions & CSRF
 - Short-lived access JWTs (`15m` default) are kept strictly in React memory (`localStorage` and `sessionStorage` are never written).
-- Rotating refresh JWTs (`7d` default) are delivered via `HttpOnly`, `SameSite=Lax`, `Path=/api/auth` cookies (`Secure` by default in production and `docker-compose.yml`). Refresh tokens are omitted from JSON responses.
+- Rotating refresh JWTs (`7d` default) are delivered via `HttpOnly`, `SameSite=Lax`, `Path=/api/auth` cookies (`NODE_ENV=production` strictly requires `COOKIE_SECURE=true`). Refresh tokens are omitted from JSON responses.
 - Per-device `Session` records store only SHA-256 digests (`refreshTokenHash`, `prevRefreshTokenHash`), supporting single-session `POST /api/auth/logout` and global `POST /api/auth/logout-all`.
 - State-changing cookie routes (`/api/auth/refresh`, `/api/auth/logout`, `/api/auth/logout-all`) require `requireCsrfProtection`: strict `Origin`/`Referer` allowlist validation (when present) plus constant-time double-submit comparison between `opspilot_csrf` and `X-CSRF-Token`.
 - Cross-tab refresh concurrency is coordinated via Web Locks (`navigator.locks`) and `BroadcastChannel` client-side, plus a `5_000ms` server-side grace window returning `409 REFRESH_IN_PROGRESS` without issuing duplicate tokens or revoking active sessions. Unrecognized or expired-grace replays revoke the session and record `REFRESH_TOKEN_REUSE_DETECTED`.
@@ -156,7 +156,7 @@ node -e "console.log(require('node:crypto').randomBytes(36).toString('base64url'
 
 Startup fails closed under `NODE_ENV=production` (and inside Docker Compose) if secrets are missing, duplicated, weak (`< 12` unique characters), or match known development placeholders.
 
-For plain-HTTP local smoke tests against `http://localhost:5173`, set `COOKIE_SECURE=false` in `.env`. Keep `COOKIE_SECURE=true` behind HTTPS.
+For plain-HTTP local smoke tests against `http://localhost:5173`, `docker-compose.yml` defaults to `NODE_ENV=development` and `COOKIE_SECURE=false`. Under `NODE_ENV=production`, startup fails closed unless `COOKIE_SECURE=true` behind HTTPS.
 
 ### 2. Start with Docker Compose
 

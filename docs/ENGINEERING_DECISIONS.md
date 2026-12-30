@@ -43,7 +43,7 @@ Key architectural, security, and database trade-offs made in OperationsPilot, fr
 
 ## 9. Fail-Closed Production Config & Separate Demo Quick-Fill Gate
 - **Problem:** Local convenience defaults (fallback DB/JWT secrets, `COOKIE_SECURE=false`, plaintext demo passwords in login UI) silently leak into production deployments if unguarded.
-- **Decision:** `parseEnv` rejects placeholders, low-entropy secrets (`< 12` unique chars), identical access/refresh secrets, wildcard CORS, and missing Gemini keys when `GEMINI_MOCK_MODE=false` under `NODE_ENV=production`. Compose uses `:?` required vars and a separate `docker-compose.prod.yml` override. `LoginPage.tsx` ships demo quick-fill credentials only when `DEV` or `VITE_SHOW_DEMO_ACCOUNTS=true`.
+- **Decision:** `parseEnv` rejects placeholders, low-entropy secrets (`< 12` unique chars), identical access/refresh secrets, explicit `COOKIE_SECURE=false`, wildcard CORS, and missing Gemini keys when `GEMINI_MOCK_MODE=false` under `NODE_ENV=production`. Compose uses `:?` required vars, defaults local dev Compose to `NODE_ENV=development`, and isolates production rules in `docker-compose.prod.yml`. `LoginPage.tsx` ships demo quick-fill credentials only when `DEV` or `VITE_SHOW_DEMO_ACCOUNTS=true`.
 
 ## 10. Prisma 7.10.1 Alignment & Scoped Transitive Overrides
 - **Problem:** Prisma `6.16.2` reached end-of-life support, and `prisma@7.10.1` (`@prisma/config -> effect@3.20.0`, `prisma -> mysql2@3.24.4`) still triggered `4 high` advisories in `npm audit --omit=dev --audit-level=high` via `@prisma/client`'s optional peer link to `prisma`.

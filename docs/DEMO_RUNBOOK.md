@@ -11,7 +11,7 @@ node -e "console.log('JWT_ACCESS_SECRET=' + require('node:crypto').randomBytes(3
 node -e "console.log('JWT_REFRESH_SECRET=' + require('node:crypto').randomBytes(36).toString('base64url'))"
 ```
 
-Populate `.env` with the generated values. Set `COOKIE_SECURE=false` only when testing over plain HTTP locally; leave `COOKIE_SECURE=true` behind HTTPS.
+Populate `.env` with the generated values. Set `NODE_ENV=development` and `COOKIE_SECURE=false` only when testing over plain HTTP locally; `NODE_ENV=production` strictly requires `COOKIE_SECURE=true` behind HTTPS.
 
 ## 2. Validate Fail-Closed Compose Configuration
 
