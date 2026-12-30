@@ -47,3 +47,4 @@ If an organization implements account deletion via DBA or future admin endpoint:
 - `DocumentExtraction.sourceText` stores raw extracted text from uploaded invoices/POs (up to 50,000 characters), which could include vendor contact names, addresses, or bank details present on the invoice. Do not upload sensitive personal documents in local demos.
 - `Session.ipAddress` and `Session.userAgent` are stored for session forensics until pruned after `SESSION_RETENTION_DAYS`.
 - Automated PII scrubbing inside free-form document text is not implemented.
+- Scanned or image-only PDFs requiring OCR are not supported; only text-based PDFs and UTF-8 `.txt` documents are parsed.

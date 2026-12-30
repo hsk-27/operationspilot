@@ -464,7 +464,7 @@ export function ExtractionsPage() {
                         Drop .txt or .pdf here, or click to browse
                       </div>
                       <div className="text-[11px] text-ink-muted">
-                        Matching extension &amp; MIME type required · Max 5 MB
+                        Matching extension &amp; MIME type required · Max 5 MB · Text-based PDFs only (OCR for scanned/image-only PDFs is not supported)
                       </div>
                     </>
                   )}

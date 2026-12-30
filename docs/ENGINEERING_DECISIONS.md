@@ -28,8 +28,8 @@ Key architectural, security, and database trade-offs made in OperationsPilot, fr
 - **Trade-off & honesty:** A PostgreSQL superuser/owner can still disable triggers or `TRUNCATE` the table. This provides tamper **evidence** and blocks normal application mutations, not absolute immutability against host compromise.
 
 ## 6. Strict Upload Verification & `Uint8Array.from(buffer)` PDF Isolation
-- **Problem:** Browser-provided MIME types and extensions can be spoofed; additionally, `pdf-parse` v1.1.1's bundled `pdf.js` v1.10.100 throws `bad XRef entry` on pooled Node.js `Buffer` views in Node 24/26.
-- **Decision:** Enforce exact `.txt <-> text/plain` and `.pdf <-> application/pdf` pairing, `%PDF-` magic byte inspection, null-byte and fatal UTF-8 validation for TXT, `10s` parse timeout, `50,000` char truncation cap, and pass `Uint8Array.from(file.buffer)` (unpooled copy) to `pdf-parse`.
+- **Problem:** Browser-provided MIME types and extensions can be spoofed; additionally, `pdf-parse` v1.1.1's bundled `pdf.js` v1.10.100 throws `bad XRef entry` on pooled Node.js `Buffer` views in Node 24/26. Scanned/image-only PDFs are outside scope (no OCR engine).
+- **Decision:** Enforce exact `.txt <-> text/plain` and `.pdf <-> application/pdf` pairing, `%PDF-` magic byte inspection, null-byte and fatal UTF-8 validation for TXT, `50,000` char truncation cap, and pass `Uint8Array.from(file.buffer)` (unpooled copy) to `pdf-parse` inside a disposable `node:worker_threads` worker (`worker.terminate()` on `10s` timeout).
 - **Trade-off:** Allocates a brief copy of uploaded PDF bytes (bounded to `5 MB` by Multer), eliminating intermittent slab-offset parse failures.
 
 ## 7. Zero Fabricated AI Fallback Values & Bounded Read-Only Tool Loop

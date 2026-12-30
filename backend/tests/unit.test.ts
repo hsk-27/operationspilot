@@ -12,7 +12,7 @@ import {
 import { AppError } from '../src/lib/errors.js';
 import { buildMockExtractionJson } from '../src/services/ai.service.js';
 import { ALLOWED_ORDER_TRANSITIONS } from '../src/services/order.service.js';
-import { extractTextFromUpload } from '../src/services/pdf.service.js';
+import { extractTextFromUpload, parsePdfWithTimeout } from '../src/services/pdf.service.js';
 import { isAllowedUploadDescriptor } from '../src/middleware/upload.middleware.js';
 import { createRateLimiter } from '../src/middleware/rateLimit.middleware.js';
 import { env } from '../src/config/env.js';
@@ -100,6 +100,13 @@ describe('Unit Tests (No Database Required)', () => {
       count: 3,
     });
     expect(redacted.headers).toEqual([{ authorization: '[REDACTED]', safe: 'ok' }]);
+  it('parsePdfWithTimeout isolates parsing in a Worker thread and terminates on timeout', async () => {
+    const valid = await parsePdfWithTimeout(buildMinimalPdfBuffer('Worker PDF OK 123'), 5_000);
+    expect(valid.text).toContain('Worker PDF OK 123');
+
+    await expect(
+      parsePdfWithTimeout(buildMinimalPdfBuffer('Should timeout immediately'), 1),
+    ).rejects.toThrow(/timeout/i);
   });
 
   it('buildMockExtractionJson extracts 3-part SKUs and ignores Subtotal in favor of Total Amount', () => {
