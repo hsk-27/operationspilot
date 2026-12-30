@@ -100,6 +100,22 @@ describe('Unit Tests (No Database Required)', () => {
       count: 3,
     });
     expect(redacted.headers).toEqual([{ authorization: '[REDACTED]', safe: 'ok' }]);
+
+    const scrubbedErr = redactValue(
+      new Error(
+        'Failed connecting to postgresql://opspilot:SuperSecret99@db:5432/app with Bearer abcdef1234567890 key AIzaSyD1234567890123456789012345 jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signature12345',
+      ),
+    ) as { message: string };
+    expect(scrubbedErr.message).not.toContain('SuperSecret99');
+    expect(scrubbedErr.message).not.toContain('abcdef1234567890');
+    expect(scrubbedErr.message).not.toContain('AIzaSyD1234567890123456789012345');
+    expect(scrubbedErr.message).not.toContain('eyJhbGciOiJIUzI1NiJ9');
+    expect(scrubbedErr.message).toContain('[REDACTED]@db:5432');
+    expect(scrubbedErr.message).toContain('Bearer [REDACTED]');
+    expect(scrubbedErr.message).toContain('[REDACTED_API_KEY]');
+    expect(scrubbedErr.message).toContain('[REDACTED_JWT]');
+  });
+
   it('parsePdfWithTimeout isolates parsing in a Worker thread and terminates on timeout', async () => {
     const valid = await parsePdfWithTimeout(buildMinimalPdfBuffer('Worker PDF OK 123'), 5_000);
     expect(valid.text).toContain('Worker PDF OK 123');
