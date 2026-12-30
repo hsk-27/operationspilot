@@ -79,6 +79,11 @@ export function createRateLimiter(options: RateLimitOptions): RequestHandler {
     }
 
     hits.push(now);
+    // Delete-then-set refreshes insertion order so active clients stay at the
+    // MRU end and idle buckets are evicted first when MAX_BUCKETS is reached.
+    if (buckets.has(bucketKey)) {
+      buckets.delete(bucketKey);
+    }
     buckets.set(bucketKey, { hits });
     next();
   };
