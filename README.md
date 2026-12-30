@@ -92,7 +92,7 @@ Inside a single Prisma interactive `$transaction`:
 - `AuditLog` entries maintain contiguous `sequenceNumber`, `prevHash`, and canonical SHA-256 `eventHash` serialized by `pg_advisory_xact_lock(91827364501)`.
 - Sensitive metadata keys (`password`, `secret`, `token`, `authorization`, `cookie`, `apiKey`, `databaseUrl`, `dsn`, `csrf`, `credential`) are recursively redacted to `[REDACTED]`.
 - PostgreSQL trigger `audit_log_no_update_delete` blocks standard `UPDATE` and `DELETE` statements (`ERRCODE 55000`).
-- Integrity verification is available via `GET /api/audit-logs/verify` (`200` valid, `409` mismatch/gap) and `npm --workspace=backend run audit:verify`.
+- Integrity verification is available via `GET /api/audit-logs/verify` (`200` valid, `409` mismatch/gap) and `npm --workspace=backend run audit:verify`. Legacy `migrated|` backfill chains from `20261223000000_hardening` can be repaired forward-only with `npm --workspace=backend run audit:rechain`.
 
 ### AI Document Extraction & Read-Only Ops Assistant
 - **Upload validation:** Enforces exact `.txt <-> text/plain` and `.pdf <-> application/pdf` pairing, `<= 5 MB` single-file limit, `%PDF-` signature check, unpooled `Uint8Array.from(buffer)` isolation for `pdf-parse` inside a disposable `node:worker_threads` worker, `10s` parse timeout, null-byte rejection and strict fatal UTF-8 decoding for `.txt`, and `50,000` character truncation limit. Only text-based PDFs are supported; scanned/image-only PDFs requiring OCR are not supported.
@@ -119,7 +119,7 @@ operations-pilot/
 │   │   ├── middleware/          # Auth, CSRF, RBAC, rate limit, upload, validation, errors
 │   │   ├── validators/          # Zod schemas
 │   │   ├── lib/                 # Prisma, JWT, cookies, crypto, logger, errors, Gemini
-│   │   ├── scripts/             # audit:verify and data:prune CLIs
+│   │   ├── scripts/             # audit:verify, audit:rechain, and data:prune CLIs
 │   │   └── docs/                # OpenAPI 3.0.3 specification (/api/docs)
 │   └── tests/                   # Unit, env, auth/RBAC/CSRF, concurrency, audit, AI suites
 ├── frontend/
@@ -246,6 +246,10 @@ npm run build
 # Verify the SHA-256 AuditLog hash chain (exits non-zero on tamper or sequence gap)
 npm --workspace=backend run audit:verify
 
+# Forward-only repair for legacy `migrated|` backfill rows from 20261223000000_hardening
+# (transactional, idempotent, refuses with 409 on non-legacy tampering or sequence gaps)
+npm --workspace=backend run audit:rechain
+
 # Prune expired IdempotencyKey rows and expired/revoked Session rows older than SESSION_RETENTION_DAYS (default 30)
 # Never deletes AuditLog entries; records a hash-chained DATA_PRUNED event
 SESSION_RETENTION_DAYS=30 npm --workspace=backend run data:prune
@@ -273,7 +277,7 @@ All errors follow a consistent envelope: `{ "error": { "code": "...", "message":
 ## Security & Operational Limitations
 
 - **Audit log trust boundary:** Trigger `audit_log_no_update_delete` blocks standard `UPDATE` and `DELETE` operations, but PostgreSQL superusers or table owners can disable triggers or `TRUNCATE` the table. External append-only log shipping is required for stronger tamper resistance.
-- **Pre-migration audit rows:** Databases upgraded in place from `20261221000000_init` via `20261223000000_hardening` seal pre-existing rows with a migration digest (`prevHash` of zeros). Fresh databases verify continuously from sequence `1`.
+- **Pre-migration audit rows:** Databases upgraded in place from `20261221000000_init` via `20261223000000_hardening` carry a `migrated|` backfill digest (`prevHash` of zeros). Run `npm --workspace=backend run audit:rechain` once to atomically re-chain them onto canonical SHA-256 hashes without deleting history (refuses `409` on any sequence gap or non-legacy tamper). Fresh databases verify continuously from sequence `1`.
 - **Rate limiting scope:** The sliding-window rate limiter stores counters in process memory (`MAX_BUCKETS = 10_000`), resets on restart, and does not synchronize across multiple backend replicas.
 - **Document parsing & OCR:** `pdf-parse` runs inside a disposable `node:worker_threads` worker (capped at 5 MB and a `10s` timeout). Text-based PDFs only; scanned/image-only PDFs requiring OCR are not supported. Runtime Zod validation guarantees schema validity only, not factual extraction accuracy.
 - **Compliance scope:** OperationsPilot does not claim SOC 2 compliance, GDPR certification, absolute immutability, or immunity to all prompt-injection attacks.

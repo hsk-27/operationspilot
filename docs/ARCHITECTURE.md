@@ -50,7 +50,7 @@ Every transaction acquires PostgreSQL locks in one consistent order:
 ### Append-Only Hash-Chained Audit Log
 - `auditRepository.create` takes the transaction-scoped advisory lock, reads the highest `sequenceNumber` and `eventHash`, redacts sensitive metadata keys, computes `sha256Hex(canonicalJson(...))`, and inserts inside the caller's transaction so audit records commit or roll back atomically with business state.
 - PostgreSQL trigger `audit_log_no_update_delete` blocks normal `UPDATE` and `DELETE` statements (`ERRCODE 55000`).
-- `auditService.verifyChain` (`GET /api/audit-logs/verify` and `npm --workspace=backend run audit:verify`) validates contiguous sequences, `prevHash` links, and recomputed digests.
+- `auditService.verifyChain` (`GET /api/audit-logs/verify` and `npm --workspace=backend run audit:verify`) validates contiguous sequences, `prevHash` links, and recomputed digests. `auditService.rechainLegacyHistory` (`npm --workspace=backend run audit:rechain`) repairs legacy `migrated|` backfills from `20261223000000_hardening` transactionally while refusing `409` on sequence gaps or non-legacy tampering.
 
 ### AI Document Extraction & Read-Only Assistant
 - Uploads require matching `.txt <-> text/plain` or `.pdf <-> application/pdf`, `<= 5 MB`, single file, `%PDF-` magic bytes (for PDF), unpooled `Uint8Array.from(buffer)` isolation for `pdf-parse`, `10s` parse timeout, null-byte rejection and strict fatal UTF-8 decoding (for TXT), and `50,000` char cap.

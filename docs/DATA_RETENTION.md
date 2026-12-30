@@ -48,3 +48,4 @@ If an organization implements account deletion via DBA or future admin endpoint:
 - `Session.ipAddress` and `Session.userAgent` are stored for session forensics until pruned after `SESSION_RETENTION_DAYS`.
 - Automated PII scrubbing inside free-form document text is not implemented.
 - Scanned or image-only PDFs requiring OCR are not supported; only text-based PDFs and UTF-8 `.txt` documents are parsed.
+- Legacy `AuditLog` entries sealed by `20261223000000_hardening` can be forward-repaired without deleting rows via `npm --workspace=backend run audit:rechain`.

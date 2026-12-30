@@ -76,7 +76,7 @@ Production frontend builds exclude the quick-fill credentials panel unless built
 4. **Concurrency & DB constraints:** Execute `npm test` against disposable `operations_pilot_test`.
 5. **Document extraction:** Upload valid `.txt` and `.pdf` documents, verify unparseable inputs return `null` / `[]` with anomaly flags, and confirm spoofed ext/MIME, malformed PDF, binary `.txt`, and unsupported extensions fail with `400`.
 6. **Ops assistant:** Query low stock, orders, and audit logs (confirming `VIEWER` receives `FORBIDDEN` for audit logs), submit a state-mutation prompt (confirming read-only refusal and unchanged DB stock), and verify mid-stream abort.
-7. **Audit integrity:** Confirm **Verify Hash Chain** returns `200` on clean chains, `UPDATE`/`DELETE` statements raise `ERRCODE 55000`, and `npm --workspace=backend run audit:verify` detects tampering or sequence gaps.
+7. **Audit integrity:** Confirm **Verify Hash Chain** returns `200` on clean chains, `UPDATE`/`DELETE` statements raise `ERRCODE 55000`, `npm --workspace=backend run audit:rechain` repairs legacy `migrated|` backfill chains idempotently (and refuses `409` on tampering/gaps), and `npm --workspace=backend run audit:verify` detects tampering or sequence gaps.
 
 ## 6. Teardown
 
