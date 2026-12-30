@@ -118,10 +118,10 @@ jobs:
       - name: Run frontend component tests (Vitest + RTL)
         run: npm run test:frontend
 
-      - name: Check dependency security (fail on critical advisories)
+      - name: Check dependency security (fail on prod high/critical and dev critical advisories)
         run: |
+          npm audit --omit=dev --audit-level=high
           npm audit --audit-level=critical
-          npm audit --omit=dev || true
 
       - name: Build backend & frontend
         run: npm run build
