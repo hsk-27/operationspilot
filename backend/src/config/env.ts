@@ -184,7 +184,14 @@ const envSchema = z
     }
 
     if (data.NODE_ENV === 'production') {
-      const effectiveCookieSecure = data.COOKIE_SECURE ?? true;
+      if (data.COOKIE_SECURE === false) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['COOKIE_SECURE'],
+          message: 'COOKIE_SECURE must be true when NODE_ENV=production',
+        });
+      }
+      const effectiveCookieSecure = true;
       // Fail closed on placeholder or weak JWT secrets before the server accepts traffic.
       for (const secretKey of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'] as const) {
         if (containsPlaceholder(data[secretKey])) {
