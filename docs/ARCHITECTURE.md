@@ -8,8 +8,8 @@ OperationsPilot is a full-stack TypeScript monorepo built with a deliberately fl
 flowchart LR
   Browser["React 19 SPA (Vite / Tailwind CSS 4)"]
   Nginx["Nginx Reverse Proxy (CSP, headers, SSE proxy)"]
-  API["Express 5 API (Node.js 24, TS strict)"]
-  PG["PostgreSQL 16 (Prisma 6 + raw SQL locks)"]
+  API["Express 5 API (Node.js 26, TS strict)"]
+  PG["PostgreSQL 16 (Prisma 7 + raw SQL locks)"]
   Gemini["Google Gemini API (@google/genai) or Mock Mode"]
 
   Browser -->|HTTPS / HTTP loopback| Nginx

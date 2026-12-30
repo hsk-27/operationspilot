@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { OrderStatus, Role, type Prisma } from '@prisma/client';
+import { OrderStatus, Role, type Prisma } from '../src/generated/prisma/client.js';
 import evalCases from './fixtures/llm-eval-cases.json' with { type: 'json' };
 import { prisma } from '../src/lib/prisma.js';
 import { geminiGateway } from '../src/lib/gemini.js';

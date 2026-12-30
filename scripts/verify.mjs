@@ -50,7 +50,7 @@ function scanForAnyTypes() {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const fullPath = path.join(dir, entry.name);
       if (entry.isDirectory()) {
-        if (entry.name === 'fixtures') continue;
+        if (entry.name === 'fixtures' || entry.name === 'generated') continue;
         walk(fullPath);
       } else if (/\.(ts|tsx)$/.test(entry.name)) {
         const lines = fs.readFileSync(fullPath, 'utf8').split(/\r?\n/);

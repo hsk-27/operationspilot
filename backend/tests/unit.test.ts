@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OrderStatus } from '@prisma/client';
+import { OrderStatus } from '../src/generated/prisma/client.js';
 import { canonicalJson, sha256Hex } from '../src/lib/crypto.js';
 import { parseCookies, parseDurationToMs } from '../src/lib/cookies.js';
 import { redactValue } from '../src/lib/logger.js';

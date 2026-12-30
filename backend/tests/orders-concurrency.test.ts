@@ -1,8 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { Role } from '@prisma/client';
+import { Role } from '../src/generated/prisma/client.js';
 import { app } from '../src/app.js';
-import { prisma } from '../src/lib/prisma.js';
+import { disconnectPrisma, prisma } from '../src/lib/prisma.js';
 import { createProduct, createUserWithToken, resetDatabase } from './helpers.js';
 
 describe('Orders, Sessions & Stock: Idempotency and Concurrency Safety', () => {
@@ -11,7 +11,7 @@ describe('Orders, Sessions & Stock: Idempotency and Concurrency Safety', () => {
   });
 
   afterAll(async () => {
-    await prisma.$disconnect();
+    await disconnectPrisma();
   });
 
   it('replays identical order for duplicate Idempotency-Key, rejects payload mismatch, and scopes keys per user', async () => {

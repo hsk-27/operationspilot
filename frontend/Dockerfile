@@ -1,5 +1,5 @@
 # Build context is the monorepo root so `npm ci` uses the single root lockfile.
-FROM node:24-alpine AS builder
+FROM node:26-alpine3.25 AS builder
 WORKDIR /app
 
 COPY package.json package-lock.json ./

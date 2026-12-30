@@ -6,7 +6,7 @@
 
 **Inventory, Order Management, and AI-Assisted Operations Platform.**
 
-OperationsPilot is a full-stack TypeScript monorepo built with Express 5, PostgreSQL 16, Prisma 6, React 19, Vite, and the official `@google/genai` SDK. It implements role-based access control, rotating cookie sessions with CSRF protection, deadlock-free concurrent order checkout, idempotent retries, an append-only hash-chained audit trail, hardened document extraction, and a read-only streaming operations assistant.
+OperationsPilot is a full-stack TypeScript monorepo built with Express 5, PostgreSQL 16, Prisma 7, React 19, Vite, and the official `@google/genai` SDK. It implements role-based access control, rotating cookie sessions with CSRF protection, deadlock-free concurrent order checkout, idempotent retries, an append-only hash-chained audit trail, hardened document extraction, and a read-only streaming operations assistant.
 
 ---
 
@@ -14,7 +14,7 @@ OperationsPilot is a full-stack TypeScript monorepo built with Express 5, Postgr
 
 | Layer | Technologies |
 | --- | --- |
-| **Backend** | Node.js 24 LTS, TypeScript 5 (`strict`, `noUncheckedIndexedAccess`), Express 5, Prisma 6, Zod 4, `bcryptjs`, `jsonwebtoken`, `helmet`, `multer`, `pdf-parse`, `swagger-ui-express`, `@google/genai` |
+| **Backend** | Node.js 26 Active LTS, TypeScript 5 (`strict`, `noUncheckedIndexedAccess`), Express 5, Prisma 7.10.1 (`@prisma/adapter-pg`), Zod 4, `bcryptjs`, `jsonwebtoken`, `helmet`, `multer`, `pdf-parse`, `swagger-ui-express`, `@google/genai` |
 | **Database** | PostgreSQL 16 with versioned SQL migrations, row/advisory locks, `CHECK` constraints, and PL/pgSQL triggers |
 | **Frontend** | React 19, TypeScript 5 (`strict`), Vite 6, React Router 7, Tailwind CSS 4 |
 | **Infrastructure** | Docker Compose, Nginx 1.27 (non-root Node.js backend, CSP, SSE proxy), GitHub Actions |
@@ -28,14 +28,14 @@ OperationsPilot is a full-stack TypeScript monorepo built with Express 5, Postgr
 flowchart LR
   Browser["React 19 SPA"]
   Nginx["Nginx Reverse Proxy"]
-  API["Express 5 API (Node.js 24)"]
+  API["Express 5 API (Node.js 26)"]
   PG["PostgreSQL 16"]
   Gemini["Google Gemini API / Mock Mode"]
 
   Browser -->|HTTP / HTTPS| Nginx
   Nginx -->|Static assets| Browser
   Nginx -->|/api & /health| API
-  API -->|Prisma 6 + raw SQL locks| PG
+  API -->|Prisma 7 + raw SQL locks| PG
   API -->|Timeout + bounded retry| Gemini
 ```
 
@@ -142,7 +142,7 @@ operations-pilot/
 ## Getting Started
 
 ### Prerequisites
-- Node.js 24 LTS and npm 11+
+- Node.js 26 Active LTS and npm 11+
 - Docker Desktop / Docker Engine with Compose v2 (for containerized runs or PostgreSQL 16)
 
 ### 1. Configure Environment Variables
@@ -276,5 +276,4 @@ All errors follow a consistent envelope: `{ "error": { "code": "...", "message":
 - **Pre-migration audit rows:** Databases upgraded in place from `20261221000000_init` via `20261223000000_hardening` seal pre-existing rows with a migration digest (`prevHash` of zeros). Fresh databases verify continuously from sequence `1`.
 - **Rate limiting scope:** The sliding-window rate limiter stores counters in process memory (`MAX_BUCKETS = 10_000`), resets on restart, and does not synchronize across multiple backend replicas.
 - **Document parsing & LLM accuracy:** `pdf-parse` executes in-process (capped at 5 MB and a `10s` timeout). Runtime Zod validation guarantees schema validity only, not factual OCR accuracy.
-- **CLI dependency advisories:** `npm audit` currently reports `4 high` advisories confined to the `prisma@6.16.2 -> @prisma/config -> deepmerge-ts / effect` CLI chain (not imported by Express runtime handlers). Remediation currently requires upgrading to the breaking `prisma@8.0.0-rc.46` release candidate.
 - **Compliance scope:** OperationsPilot does not claim SOC 2 compliance, GDPR certification, absolute immutability, or immunity to all prompt-injection attacks.
