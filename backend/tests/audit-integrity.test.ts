@@ -132,4 +132,148 @@ describe('Audit Log Integrity: Hash Chain, Concurrency, Redaction & Append-Only 
       await prisma.$executeRawUnsafe(`ALTER TABLE "AuditLog" ENABLE TRIGGER "audit_log_no_update_delete"`);
     }
   });
+
+  it('rechains empty DB as a safe idempotent no-op', async () => {
+    const result = await auditService.rechainLegacyHistory();
+    expect(result.rechained).toBe(false);
+    expect(result.totalEvents).toBe(0);
+    const verified = await auditService.verifyChain();
+    expect(verified.valid).toBe(true);
+    expect(verified.totalEvents).toBe(0);
+  });
+
+  it('rechains legacy migrated rows and preserves mixed post-migration canonical history', async () => {
+    const { user } = await createUserWithToken({
+      email: 'legacy-rechain@test.local',
+      role: Role.ADMIN,
+    });
+
+    // Seed two pre-hardening rows using the exact backfill formula from 20261223000000_hardening.
+    await prisma.$executeRaw`
+      INSERT INTO "AuditLog" (
+        "id", "actorId", "actorEmail", "action", "entityType", "entityId", "metadata",
+        "sequenceNumber", "prevHash", "eventHash", "createdAt"
+      )
+      SELECT
+        u.id,
+        ${user.id}::uuid,
+        ${user.email}::text,
+        u.action,
+        'Product',
+        u.entity_id,
+        u.metadata,
+        u.seq,
+        REPEAT('0', 64),
+        encode(
+          sha256(
+            convert_to(
+              CONCAT_WS('|', 'migrated', u.seq::text, u.id::text, ${user.email}::text, u.action, 'Product', u.entity_id),
+              'UTF8'
+            )
+          ),
+          'hex'
+        ),
+        u.created_at
+      FROM (VALUES
+        ('11111111-1111-4111-8111-111111111111'::uuid, 'LEGACY_PRODUCT_CREATED', 'prod-1', '{"sku":"LEG-01"}'::jsonb, 1::bigint, '2026-12-21T00:00:00.000Z'::timestamptz),
+        ('22222222-2222-4222-8222-222222222222'::uuid, 'LEGACY_STOCK_ADJUSTED', 'prod-1', '{"delta":5}'::jsonb, 2::bigint, '2026-12-21T01:00:00.000Z'::timestamptz)
+      ) AS u(id, action, entity_id, metadata, seq, created_at)
+    `;
+
+    // Append a post-migration canonical row linked off the legacy head digest.
+    await auditRepository.create({
+      actorId: user.id,
+      actorEmail: user.email,
+      action: 'POST_MIGRATION_EVENT',
+      entityType: 'Order',
+      entityId: 'ord-post-1',
+      metadata: { stage: 'after-hardening' },
+    });
+
+    // Before repair, the verifier MUST reject the mixed incompatible chain.
+    const before = await auditService.verifyChain();
+    expect(before.valid).toBe(false);
+    expect(before.brokenAtSequence).toBe('1');
+
+    // Run repair once — preserves all 3 rows and re-links sequence 3 cleanly.
+    const repaired = await auditService.rechainLegacyHistory();
+    expect(repaired.rechained).toBe(true);
+    expect(repaired.migratedPrefixCount).toBe(2);
+    expect(repaired.relinkedCanonicalCount).toBe(1);
+    expect(repaired.totalEvents).toBe(3);
+
+    const after = await auditService.verifyChain();
+    expect(after.valid).toBe(true);
+    expect(after.totalEvents).toBe(3);
+    expect(after.headHash).toBe(repaired.headHash);
+
+    // Second run MUST be an idempotent no-op.
+    const secondRun = await auditService.rechainLegacyHistory();
+    expect(secondRun.rechained).toBe(false);
+    expect(secondRun.totalEvents).toBe(3);
+    expect(secondRun.headHash).toBe(repaired.headHash);
+
+    // Newly appended events must continue from the repaired chain head.
+    await auditRepository.create({
+      actorId: user.id,
+      actorEmail: user.email,
+      action: 'POST_RECHAIN_EVENT',
+      entityType: 'Order',
+      entityId: 'ord-post-2',
+      metadata: { ok: true },
+    });
+    const finalCheck = await auditService.verifyChain();
+    expect(finalCheck.valid).toBe(true);
+    expect(finalCheck.totalEvents).toBe(4);
+
+    // Append-only trigger must remain active after rechain.
+    await expect(
+      prisma.$executeRaw`UPDATE "AuditLog" SET action = 'TAMPERED' WHERE "sequenceNumber" = 1`,
+    ).rejects.toThrow(/append-only/i);
+  });
+
+  it('refuses to rechain tampered non-legacy records or sequence gaps', async () => {
+    const { user } = await createUserWithToken({
+      email: 'refuse-rechain@test.local',
+      role: Role.ADMIN,
+    });
+
+    const first = await auditRepository.create({
+      actorId: user.id,
+      actorEmail: user.email,
+      action: 'CANONICAL_1',
+      entityType: 'Test',
+      entityId: 'c-1',
+      metadata: { step: 1 },
+    });
+    await auditRepository.create({
+      actorId: user.id,
+      actorEmail: user.email,
+      action: 'CANONICAL_2',
+      entityType: 'Test',
+      entityId: 'c-2',
+      metadata: { step: 2 },
+    });
+
+    await prisma.$executeRawUnsafe(`ALTER TABLE "AuditLog" DISABLE TRIGGER "audit_log_no_update_delete"`);
+    try {
+      await prisma.$executeRaw`
+        UPDATE "AuditLog"
+        SET metadata = '{"step":999}'::jsonb
+        WHERE id = ${first.id}::uuid
+      `;
+      await expect(auditService.rechainLegacyHistory()).rejects.toMatchObject({
+        statusCode: 409,
+        code: 'CONFLICT',
+      });
+
+      await prisma.$executeRaw`DELETE FROM "AuditLog" WHERE id = ${first.id}::uuid`;
+      await expect(auditService.rechainLegacyHistory()).rejects.toMatchObject({
+        statusCode: 409,
+        code: 'CONFLICT',
+      });
+    } finally {
+      await prisma.$executeRawUnsafe(`ALTER TABLE "AuditLog" ENABLE TRIGGER "audit_log_no_update_delete"`);
+    }
+  });
 });
