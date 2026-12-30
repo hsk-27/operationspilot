@@ -144,4 +144,31 @@ describe('Environment Configuration Fail-Closed Validation', () => {
       }).ALLOWED_ORIGINS,
     ).toEqual(['http://localhost:5173']);
   });
+
+  it('requires COOKIE_SECURE=true in production and permits COOKIE_SECURE=false in local development', () => {
+    expect(() =>
+      parseEnv({
+        ...VALID_PROD_BASE,
+        COOKIE_SECURE: 'false',
+      }),
+    ).toThrow(/COOKIE_SECURE must be true when NODE_ENV=production/);
+
+    expect(
+      parseEnv({
+        ...VALID_PROD_BASE,
+        COOKIE_SECURE: 'true',
+      }).COOKIE_SECURE,
+    ).toBe(true);
+
+    const devParsed = parseEnv({
+      NODE_ENV: 'development',
+      DATABASE_URL: 'postgresql://opspilot:opspilot_dev_password@127.0.0.1:5432/operations_pilot',
+      JWT_ACCESS_SECRET: 'dev-access-secret-value-at-least-32-chars',
+      JWT_REFRESH_SECRET: 'dev-refresh-secret-value-at-least-32-chars',
+      CORS_ORIGIN: 'http://localhost:5173',
+      COOKIE_SECURE: 'false',
+      GEMINI_MOCK_MODE: 'true',
+    });
+    expect(devParsed.COOKIE_SECURE).toBe(false);
+  });
 });
