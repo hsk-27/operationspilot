@@ -1,4 +1,4 @@
-import type { Prisma, Role } from '@prisma/client';
+import type { Prisma, Role } from '../generated/prisma/client.js';
 import { prisma } from '../lib/prisma.js';
 import type { DbClient } from './product.repository.js';
 

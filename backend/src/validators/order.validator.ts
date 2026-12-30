@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { OrderStatus } from '@prisma/client';
+import { OrderStatus } from '../generated/prisma/client.js';
 
 const orderItemInputSchema = z.object({
   productId: z.uuid('productId must be a valid UUID'),

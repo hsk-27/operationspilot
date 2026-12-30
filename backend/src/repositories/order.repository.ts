@@ -1,4 +1,4 @@
-import type { OrderStatus, Prisma } from '@prisma/client';
+import type { OrderStatus, Prisma } from '../generated/prisma/client.js';
 import { prisma } from '../lib/prisma.js';
 import type { DbClient } from './product.repository.js';
 

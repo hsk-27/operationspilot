@@ -10,5 +10,6 @@ playwright-report/
 .DS_Store
 Thumbs.db
 backend/prisma/*.db
+backend/src/generated/
 frontend/tsconfig.tsbuildinfo
 backend/tsconfig.tsbuildinfo

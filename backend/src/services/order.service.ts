@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { OrderStatus, Prisma, Role } from '@prisma/client';
+import { OrderStatus, Prisma, Role } from '../generated/prisma/client.js';
 import { prisma } from '../lib/prisma.js';
 import { AppError } from '../lib/errors.js';
 import { canonicalJson, sha256Hex } from '../lib/crypto.js';

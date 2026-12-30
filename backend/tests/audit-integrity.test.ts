@@ -1,8 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { Role } from '@prisma/client';
+import { Role } from '../src/generated/prisma/client.js';
 import { app } from '../src/app.js';
-import { prisma } from '../src/lib/prisma.js';
+import { disconnectPrisma, prisma } from '../src/lib/prisma.js';
 import { auditRepository } from '../src/repositories/audit.repository.js';
 import { auditService } from '../src/services/audit.service.js';
 import { createUserWithToken, resetDatabase } from './helpers.js';
@@ -13,7 +13,7 @@ describe('Audit Log Integrity: Hash Chain, Concurrency, Redaction & Append-Only 
   });
 
   afterAll(async () => {
-    await prisma.$disconnect();
+    await disconnectPrisma();
   });
 
   it('maintains contiguous sequence numbers and valid SHA-256 chain under concurrent appends', async () => {

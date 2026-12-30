@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from 'express';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client.js';
 import { MulterError } from 'multer';
 import { ZodError } from 'zod';
 import { env } from '../config/env.js';

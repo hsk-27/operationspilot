@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import jwt, { type SignOptions } from 'jsonwebtoken';
 import { z } from 'zod';
-import { Role } from '@prisma/client';
+import { Role } from '../generated/prisma/client.js';
 import { env } from '../config/env.js';
 import { AppError } from './errors.js';
 

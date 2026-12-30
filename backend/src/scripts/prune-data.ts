@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { z } from 'zod';
-import { prisma } from '../lib/prisma.js';
+import { disconnectPrisma, prisma } from '../lib/prisma.js';
 import { auditRepository } from '../repositories/audit.repository.js';
 
 const retentionSchema = z.coerce.number().int().min(1).max(3650).default(30);
@@ -62,5 +62,5 @@ main()
     process.exitCode = 1;
   })
   .finally(async () => {
-    await prisma.$disconnect();
+    await disconnectPrisma();
   });

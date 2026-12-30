@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { Role } from '@prisma/client';
+import { Role } from '../generated/prisma/client.js';
 import { auditController } from '../controllers/audit.controller.js';
 import { authenticate, requireRoles } from '../middleware/auth.middleware.js';
 import { validateQuery } from '../middleware/validate.middleware.js';

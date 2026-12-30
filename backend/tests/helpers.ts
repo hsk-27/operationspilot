@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { Role } from '@prisma/client';
+import { Role } from '../src/generated/prisma/client.js';
 import { prisma } from '../src/lib/prisma.js';
 import { sha256Hex } from '../src/lib/crypto.js';
 import {

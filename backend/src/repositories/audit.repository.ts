@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { Prisma } from '@prisma/client';
+import type { Prisma } from '../generated/prisma/client.js';
 import { prisma } from '../lib/prisma.js';
 import { canonicalJson, sha256Hex } from '../lib/crypto.js';
 import { redactValue } from '../lib/logger.js';

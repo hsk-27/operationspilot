@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
-import { Role } from '@prisma/client';
+import { Role } from '../src/generated/prisma/client.js';
 
 const mockedGenerateContentStream = vi.hoisted(() => vi.fn());
 
@@ -21,7 +21,7 @@ vi.mock('@google/genai', async (importOriginal) => {
 import { app } from '../src/app.js';
 import { env } from '../src/config/env.js';
 import { geminiGateway } from '../src/lib/gemini.js';
-import { prisma } from '../src/lib/prisma.js';
+import { disconnectPrisma, prisma } from '../src/lib/prisma.js';
 import { buildMinimalPdfBuffer, createProduct, createUserWithToken, resetDatabase } from './helpers.js';
 
 describe('AI Document Extraction, Upload Hardening & Ops Assistant SSE', () => {
@@ -36,7 +36,7 @@ describe('AI Document Extraction, Upload Hardening & Ops Assistant SSE', () => {
   });
 
   afterAll(async () => {
-    await prisma.$disconnect();
+    await disconnectPrisma();
   });
 
   it('extracts structured JSON in mock mode, persists it, and appends mismatch flag', async () => {
