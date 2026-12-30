@@ -1,5 +1,5 @@
 import { env } from './config/env.js';
-import { prisma } from './lib/prisma.js';
+import { disconnectPrisma } from './lib/prisma.js';
 import { logger } from './lib/logger.js';
 import { app } from './app.js';
 
@@ -35,7 +35,7 @@ async function shutdown(signal: string): Promise<void> {
 
   server.close(async (closeErr) => {
     try {
-      await prisma.$disconnect();
+      await disconnectPrisma();
     } catch (disconnectErr) {
       logger.error('Error disconnecting Prisma during shutdown', { error: disconnectErr });
     }

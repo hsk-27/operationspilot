@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { prisma } from '../lib/prisma.js';
+import { disconnectPrisma } from '../lib/prisma.js';
 import { auditService } from '../services/audit.service.js';
 
 async function main(): Promise<void> {
@@ -16,5 +16,5 @@ main()
     process.exitCode = 1;
   })
   .finally(async () => {
-    await prisma.$disconnect();
+    await disconnectPrisma();
   });

@@ -1,8 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { Role } from '@prisma/client';
+import { Role } from '../src/generated/prisma/client.js';
 import { app } from '../src/app.js';
-import { prisma } from '../src/lib/prisma.js';
+import { disconnectPrisma, prisma } from '../src/lib/prisma.js';
 import { CSRF_COOKIE_NAME, REFRESH_COOKIE_NAME } from '../src/lib/cookies.js';
 import {
   buildCookieHeader,
@@ -18,7 +18,7 @@ describe('Auth, Sessions, CSRF, RBAC, IDOR, and Zod Validation', () => {
   });
 
   afterAll(async () => {
-    await prisma.$disconnect();
+    await disconnectPrisma();
   });
 
   it('GET /health reports database connectivity and sets X-Request-Id header', async () => {

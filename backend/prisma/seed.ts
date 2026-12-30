@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import bcrypt from 'bcryptjs';
-import { OrderStatus, Prisma, Role } from '@prisma/client';
-import { prisma } from '../src/lib/prisma.js';
+import { OrderStatus, Prisma, Role } from '../src/generated/prisma/client.js';
+import { disconnectPrisma, prisma } from '../src/lib/prisma.js';
 import { auditRepository } from '../src/repositories/audit.repository.js';
 
 const DEMO_USERS = [
@@ -320,5 +320,5 @@ main()
     process.exitCode = 1;
   })
   .finally(async () => {
-    await prisma.$disconnect();
+    await disconnectPrisma();
   });

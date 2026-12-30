@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { canonicalJson } from '../lib/crypto.js';
 import { prisma } from '../lib/prisma.js';
-import { Prisma, Role } from '@prisma/client';
+import { Prisma, Role } from '../generated/prisma/client.js';
 import { Type, type Content, type FunctionDeclaration } from '@google/genai';
 import { env } from '../config/env.js';
 import { AppError } from '../lib/errors.js';
