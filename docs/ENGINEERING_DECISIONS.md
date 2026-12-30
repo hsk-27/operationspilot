@@ -38,7 +38,7 @@ Key architectural, security, and database trade-offs made in OperationsPilot, fr
 
 ## 8. Single-Instance In-Memory Rate Limiter
 - **Problem:** Abuse protection is needed on login, registration, refresh, document extraction, and assistant streaming without adding Redis infrastructure.
-- **Decision:** Bounded `Map` (`MAX_BUCKETS = 10_000`) with expired bucket sweeping and sliding-window `Retry-After` / `RateLimit-*` headers.
+- **Decision:** Bounded LRU `Map` (`MAX_BUCKETS = 10_000`) with expired bucket sweeping and sliding-window `Retry-After` / `RateLimit-*` headers.
 - **Trade-off:** Resets on restart and does **not** synchronize limits across multiple backend replicas. Documented explicitly as a single-instance control.
 
 ## 9. Fail-Closed Production Config & Separate Demo Quick-Fill Gate
