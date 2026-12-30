@@ -13,6 +13,7 @@
     "prisma:deploy": "prisma migrate deploy",
     "seed": "tsx prisma/seed.ts",
     "audit:verify": "tsx src/scripts/verify-audit.ts",
+    "audit:rechain": "tsx src/scripts/rechain-audit.ts",
     "data:prune": "tsx src/scripts/prune-data.ts",
     "test": "vitest run",
     "test:unit": "vitest run tests/unit.test.ts",
